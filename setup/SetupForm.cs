@@ -596,7 +596,6 @@ namespace RobocopyUI
             }
             working = false;
             ShowPage(3);
-            if (Result != 0) { tLaunch.Checked = false; tLaunch.Visible = false; }
         }
 
         private async void StartUninstall()
