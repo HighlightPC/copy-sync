@@ -11,12 +11,19 @@ The German release notes with all details ship with every release (`Neu-in-x.y.z
 
 ### Added
 - **Delete guard** (Options › Security): stops before deleting when the source is empty or a conspicuous share of the files would be deleted (at least 10 files). The window asks; tasks and command-line runs stop.
-- **Preview of changes** (Run menu, Shift+F6): list of new, changed and to-be-deleted files; top-level folders can be unticked for this run.
+- **Preview of changes** (button next to "Test run", Run menu, Shift+F6): list of new, changed and to-be-deleted files; top-level folders can be unticked for this run. For Synchronize and Two-way sync the button is highlighted and named as step 2.
+- Preview: a tick box in front of every file, "Select all" / "Deselect all"; right-click excludes a file, a file type or a folder permanently (stored under Options › Filter); "Save as profile …" and "Add to queue …".
+- Options › Filter: "Select …" buttons for files and folders.
+- **Always start as administrator** (Settings, or on the last page of the setup: start normally, as administrator, or always as administrator). While running as administrator the program says so in the title bar, in the header and in the status bar.
 - **New mode "Two-way sync"**: copies in both directions, the newer file wins, nothing is deleted.
 - **Two-way sync with deletions** (Options › Security): the program remembers the state of both folders and carries deletions over; a file deleted on one side but changed on the other is kept and copied back. With "Keep versions" deleted files go to the versions folder.
 - **Start on events**: "Watch folder – start on changes" (Run menu, command line `/ueberwachen`) and the new task trigger "When a drive is plugged in" (NTFS drives).
 - **Read open files via a shadow copy (VSS)** (Options › Copy; administrator, local source drives).
 - Settings › Report: limit for the file list in the report (100, 500, 1,000 or 5,000 files per job).
+
+### Fixed
+- PDF report: creation is more robust (temporary work folder, several attempts, the reason is shown when it fails).
+- Setup: replaces program files that are locked or read-only when updating; no crash on the last page after a failed installation.
 
 ## 1.9.0
 
