@@ -203,6 +203,7 @@ namespace RobocopyUI
 
             progress(L.T("Programmdateien kopieren"), 0.1);
             Directory.CreateDirectory(dir);
+            CleanOld(dir);
             string tmp = exe + ".neu";
             using (var src = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.exe"))
             using (var dst = File.Create(tmp))
@@ -312,17 +313,32 @@ namespace RobocopyUI
 
         private static void Replace(string tmp, string target)
         {
+            try { File.SetAttributes(tmp, FileAttributes.Normal); } catch { }
             for (int i = 0; ; i++)
             {
                 try
                 {
-                    if (File.Exists(target)) File.Delete(target);
+                    if (File.Exists(target))
+                    {
+                        try { File.SetAttributes(target, FileAttributes.Normal); } catch { }      // schreibgeschützt
+                        try { File.Delete(target); }
+                        catch (Exception) when (i >= 6)
+                        {
+                            // Datei läuft noch oder wird festgehalten (Virenscanner): beiseite schieben – das geht auch bei laufender Datei
+                            string old = target + "." + DateTime.Now.Ticks.ToString("x") + ".alt";
+                            File.Move(target, old);
+                            try { File.Delete(old); } catch { try { MoveFileEx(old, null, 4); } catch { } }      // sonst beim nächsten Neustart
+                        }
+                    }
                     File.Move(tmp, target);
                     return;
                 }
                 catch (Exception) when (i < 20) { Thread.Sleep(300); }    // Virenscanner oder sich schließendes Programm
             }
         }
+
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true, CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        private static extern bool MoveFileEx(string existing, string target, int flags);
 
         private static void RemoveLegacyShellMenu()
         {
@@ -402,6 +418,12 @@ namespace RobocopyUI
             }
         }
 
+        /// <summary>Beiseite geschobene alte Programmdateien (*.alt) wegräumen.</summary>
+        private static void CleanOld(string folder)
+        {
+            try { foreach (var f in Directory.GetFiles(folder, "*.exe.*.alt")) { try { File.Delete(f); } catch { } } } catch { }
+        }
+
         private static void RemoveFiles(string folder)
         {
             if (!Directory.Exists(folder)) return;
@@ -409,6 +431,7 @@ namespace RobocopyUI
             {
                 try { File.Delete(Path.Combine(folder, f)); } catch { }
             }
+            CleanOld(folder);
             try { if (!Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder); } catch { }
         }
 
