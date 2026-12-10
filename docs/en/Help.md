@@ -411,7 +411,7 @@ Under **Tools › Login profiles for network drives** you create one profile per
 
 Some folders may only be read by an administrator. **File › Restart as administrator** starts the program with more rights – your settings are kept. After that you can switch on **Backup mode** under **Options › Copy**.
 
-To **always** start the program with administrator rights, switch on **Tools › Settings › Always start as administrator** (or choose it at the end of the setup). Windows then asks for confirmation at every start. Scheduled tasks and command-line runs are not affected.
+To **always** start the program with administrator rights, switch on **Tools › Settings › Always start as administrator** (or choose it at the end of the setup). Windows then asks for confirmation at every start. Scheduled tasks and command-line runs are not affected. While the program runs as administrator, **Administrator** is shown in the title bar, in the header next to the version number and in the status bar.
 
 **Checking timestamps**
 

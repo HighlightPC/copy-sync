@@ -178,6 +178,8 @@ namespace RobocopyUI
         private readonly string title, subtitle;
         private readonly Font titleFont = Theme.SemiBold(15f), subFont = Theme.Regular(9.5f), badgeFont = Theme.SemiBold(8f);
         public string Badge = "";
+        /// <summary>Zweite, auffällige Marke (z. B. „Administrator“).</summary>
+        public string Badge2 = "";
 
         public HeaderPanel(Image logo, string title, string subtitle)
         {
@@ -261,6 +263,15 @@ namespace RobocopyUI
                 Theme.FillRound(g, Color.FromArgb(40, Theme.Mint), Color.FromArgb(110, Theme.Mint), br, Theme.Px(9));
                 TextRenderer.DrawText(g, Badge, badgeFont, Rectangle.Round(br), Theme.Mint,
                     TextFormatFlags.NoPrefix | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+                if (!string.IsNullOrEmpty(Badge2))
+                {
+                    var amber = Color.FromArgb(255, 192, 97);
+                    var b2 = Theme.Measure(Badge2, badgeFont);
+                    var r2 = new RectangleF(br.Right + Theme.Px(8), br.Y, b2.Width + Theme.Px(14), br.Height);
+                    Theme.FillRound(g, Color.FromArgb(50, amber), Color.FromArgb(170, amber), r2, Theme.Px(9));
+                    TextRenderer.DrawText(g, Badge2, badgeFont, Rectangle.Round(r2), amber,
+                        TextFormatFlags.NoPrefix | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+                }
             }
             TextRenderer.DrawText(g, subtitle, subFont, new Point(x + Theme.Px(1), ty + ts.Height - Theme.Px(2)), Theme.Mint, TextFormatFlags.NoPrefix);
             using (var accent = new SolidBrush(Theme.Accent))

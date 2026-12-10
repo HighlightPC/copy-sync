@@ -157,6 +157,7 @@ namespace RobocopyUI
             BuildUi();
             ResumeLayout(true);
             L.Apply(this, tip);
+            if (ShowsAdmin) Text += "  [" + L.T("Administrator") + "]";
 
             timer.Tick += (s, e) => FlushOutput();
             timer.Start();
@@ -200,6 +201,9 @@ namespace RobocopyUI
 
         [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
         private static extern int SetWindowTheme(IntPtr hWnd, string pszSubAppName, string pszSubIdList);
+
+        /// <summary>Kennzeichnung in Titel, Kopf und Statusleiste (HPC_DEMO_ADMIN nur für Bildschirmfotos).</summary>
+        private static bool ShowsAdmin => Robo.IsAdmin() || Environment.GetEnvironmentVariable("HPC_DEMO_ADMIN") == "1";
 
         protected override void OnLoad(EventArgs e)
         {
@@ -362,6 +366,7 @@ namespace RobocopyUI
             // --- Kopf + Menü ---------------------------------------------------------
             var header = new HeaderPanel(LoadLogo(), "Copy&Sync", "Kopieren · Verschieben · Synchronisieren · Abgleichen – mit Original-Zeitstempeln");
             header.Badge = "v" + AppVer;
+            if (ShowsAdmin) header.Badge2 = L.T("Administrator");
             header.ThemeClick += (s, e) => ToggleDark();
 
             // --- Quelle und Ziel --------------------------------------------------------
@@ -661,7 +666,8 @@ namespace RobocopyUI
             root.Controls.Add(prefs.SlimScroll ? new SlimHost(tiles.Hosts[1]) : tiles.Hosts[1], 1, 0);
 
             // --- Statusleiste ------------------------------------------------------------------------
-            statusBar = new StatusBar($"Highlight PC  ·  Copy&Sync {AppVer}" + (AppPaths.Portable ? "  ·  Portable" : ""));
+            statusBar = new StatusBar($"Highlight PC  ·  Copy&Sync {AppVer}" + (AppPaths.Portable ? "  ·  Portable" : "")
+                + (ShowsAdmin ? "  ·  " + L.T("Administrator") : ""));
 
             // --- Menü -------------------------------------------------------------------------------------
             var menu = new MenuStrip { Renderer = new HpcMenuRenderer(), BackColor = Theme.Card, Font = Theme.Regular(9.75f), Padding = new Padding(Px(10), Px(3), 0, Px(3)) };

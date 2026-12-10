@@ -411,7 +411,7 @@ Unter **Extras › Anmeldeprofile für Netzlaufwerke** legen Sie für jede Freig
 
 Manche Ordner darf nur ein Administrator lesen. **Datei › Als Administrator neu starten** startet das Programm mit mehr Rechten – Ihre Einstellungen bleiben erhalten. Danach können Sie unter **Optionen › Kopieren** den **Sicherungsmodus** einschalten.
 
-Soll das Programm **immer** mit Administratorrechten starten, schalten Sie **Extras › Einstellungen › Immer als Administrator starten** ein (oder wählen es am Ende des Setups). Windows fragt dann bei jedem Start nach der Bestätigung. Geplante Aufgaben und Läufe über die Befehlszeile bleiben davon unberührt.
+Soll das Programm **immer** mit Administratorrechten starten, schalten Sie **Extras › Einstellungen › Immer als Administrator starten** ein (oder wählen es am Ende des Setups). Windows fragt dann bei jedem Start nach der Bestätigung. Geplante Aufgaben und Läufe über die Befehlszeile bleiben davon unberührt. Läuft das Programm als Administrator, steht **Administrator** in der Titelzeile, im Kopf neben der Versionsnummer und in der Statusleiste.
 
 **Zeitstempel kontrollieren**
 
