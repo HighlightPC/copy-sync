@@ -134,6 +134,7 @@ namespace RobocopyUI
         private bool working;
         private List<string> notes = new List<string>();
         private ToggleSwitch tLaunch;
+        private Segmented segLaunch;
         private int taskCount = -1;
         public int Result { get; private set; } = 1;
         /// <summary>Der Benutzer hat die Sprache gewechselt – das Fenster wird in der anderen Sprache neu aufgebaut.</summary>
@@ -483,10 +484,15 @@ namespace RobocopyUI
                 Y += Px(4);
                 InfoBox(string.Join("\n", notes), Theme.Warning);
             }
-            if (!uninstall)
+            if (!uninstall && Result == 0)
             {
                 Y += Px(6);
-                tLaunch = Toggle(L.T("HPC Copy&Sync jetzt starten"), null, true, v => { });
+                tLaunch = Toggle(L.T("HPC Copy&Sync jetzt starten"), null, true, v => { if (segLaunch != null) segLaunch.Enabled = v; });
+                segLaunch = new Segmented(9.25f, "Normal", "Als Administrator", "Immer als Administrator") { BackColor = Color.White };
+                segLaunch.Location = new Point(CX + Px(54), Y + Px(2));
+                content.Controls.Add(segLaunch);
+                Y = segLaunch.Bottom + Px(6);
+                Line(L.T("„Immer als Administrator“: Windows fragt dann bei jedem Start nach. Später änderbar unter Extras › Einstellungen."), Theme.Muted, Theme.Regular(9f));
             }
             SetButtons(uninstall ? L.T("Schließen") : L.T("Fertig"), false, false);
             bCancel.Visible = false;
@@ -528,7 +534,7 @@ namespace RobocopyUI
             else if (page == 1) StartInstall();
             else if (page == 3)
             {
-                if (tLaunch != null && tLaunch.Checked) SetupEngine.LaunchApp(Path.Combine(opt.Folder, SetupEngine.ExeName));
+                if (tLaunch != null && tLaunch.Checked) SetupEngine.LaunchApp(Path.Combine(opt.Folder, SetupEngine.ExeName), segLaunch != null ? segLaunch.Selected : 0);
                 Close();
             }
         }

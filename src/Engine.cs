@@ -647,7 +647,7 @@ exit $code");
     {
         public readonly List<string> Profiles = new List<string>();
         public readonly List<string> Errors = new List<string>();
-        public bool Start, DryRun, Exit, Minimized, StopOnError, Help, Restart, Retarget, Watch;
+        public bool Start, DryRun, Exit, Minimized, StopOnError, Help, Restart, Retarget, Watch, SetAlwaysAdmin;
         public string LogFile, Source, Dest, TaskName, Seal;
         public bool Any => Profiles.Count > 0 || Start || DryRun || Exit || Minimized || Help || Restart || Watch || LogFile != null || Source != null || Dest != null;
 
@@ -729,6 +729,7 @@ Beispiel:  HPC-CopySync.exe ""D:\Profile\Fotos.json"" /start /beenden /minimiert
                         break;
                     case "siegel": case "seal": o.Seal = val; break;               // von der Aufgabenplanung: Prüfsumme von Profil und Optionen (höchste Rechte)
                     case "neustart": case "restart": o.Restart = true; break;      // intern: Neustart als Administrator
+                    case "immer-admin": case "always-admin": o.SetAlwaysAdmin = true; break;   // vom Setup: „Immer als Administrator starten“ einschalten
                     case "aufgaben-umstellen": o.Retarget = true; break;          // intern: vom Installer aufgerufen
                     case "?": case "h": case "hilfe": case "help": o.Help = true; break;
                     default: o.Errors.Add("Unbekannter Schalter: " + a); break;

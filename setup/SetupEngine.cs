@@ -486,10 +486,18 @@ namespace RobocopyUI
         }
 
         /// <summary>Programm ohne Administratorrechte starten, auch wenn das Setup erhöht läuft (über den Explorer).</summary>
-        public static void LaunchApp(string exe)
+        /// <param name="mode">0 = normal, 1 = als Administrator, 2 = immer als Administrator (merkt sich das Programm)</param>
+        public static void LaunchApp(string exe, int mode = 0)
         {
             try
             {
+                if (mode > 0 && Environment.OSVersion.Platform == PlatformID.Win32NT)
+                {
+                    var psi = new ProcessStartInfo(exe, mode == 2 ? "/immer-admin" : "") { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe) };
+                    if (!IsAdmin()) psi.Verb = "runas";
+                    Process.Start(psi);
+                    return;
+                }
                 if (IsAdmin() && Environment.OSVersion.Platform == PlatformID.Win32NT)
                     Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), $"\"{exe}\"");
                 else

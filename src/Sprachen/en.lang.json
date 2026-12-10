@@ -1449,6 +1449,12 @@
   "Dateien anklicken, die nicht kopiert werden sollen.": "Pick files that should not be copied.",
   "Ordner wählen, der nicht kopiert werden soll.": "Pick a folder that should not be copied.",
   "Nur diese Dateien kopieren": "Copy only these files",
-  "„{0}“ von {1} nach {2} – noch wurde nichts verändert. Ordner ohne Haken bleiben in diesem Lauf unberührt. Rechtsklick auf eine Datei: dauerhaft ausschließen.": "“{0}” from {1} to {2} – nothing has been changed yet. Folders without a tick are left untouched in this run. Right-click a file to exclude it permanently."
+  "„{0}“ von {1} nach {2} – noch wurde nichts verändert. Ordner ohne Haken bleiben in diesem Lauf unberührt. Rechtsklick auf eine Datei: dauerhaft ausschließen.": "“{0}” from {1} to {2} – nothing has been changed yet. Folders without a tick are left untouched in this run. Right-click a file to exclude it permanently.",
+  "Immer als Administrator starten": "Always start as administrator",
+  "Gilt ab dem nächsten Start; Windows fragt jedes Mal nach. Geplante Aufgaben bleiben unverändert.": "Applies from the next start; Windows asks every time. Scheduled tasks stay unchanged.",
+  "Alle markieren": "Tick all",
+  "Alle abwählen": "Untick all",
+  "„{0}“ von {1} nach {2} – noch wurde nichts verändert. Ordner ohne Haken bleiben in diesem Lauf unberührt. Dateien ohne Haken werden dauerhaft ausgeschlossen (Optionen › Filter).": "“{0}” from {1} to {2} – nothing has been changed yet. Folders without a tick are left untouched in this run. Files without a tick are excluded permanently (Options › Filter).",
+  "Ab dem nächsten Start; Windows fragt jedes Mal nach.": "From the next start; Windows asks every time."
  }
 }

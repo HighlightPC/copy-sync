@@ -133,7 +133,10 @@ In the window the program then asks you. A scheduled task or a command-line run 
 
 The **Preview** button next to “Test run” (or **Run › Preview of changes**, Shift+F6) lists what would happen: *New*, *Changed*, *Will be deleted*. On the left you see the top-level folders – untick one and it is left out of this run. **Start now** carries out exactly what is shown.
 
-- **Exclude single files:** right-click a file (or several selected ones) – *Exclude this file*, *Exclude all files of this type* or *Exclude this folder*. These exclusions are permanent: afterwards they appear under **Options › Filter** and are saved with the profile.
+![Preview of changes](../img/en/vorschau.png)
+
+- **Tick in front of each file:** without a tick the file is excluded permanently. **Tick all** and **Untick all** apply to the rows currently shown; the space bar toggles the selected rows.
+- **Right-click** a file (or several selected ones) – *Exclude this file*, *Exclude all files of this type* or *Exclude this folder*. These exclusions are permanent: afterwards they appear under **Options › Filter** and are saved with the profile.
 - **Save as profile …** stores the job as the preview shows it – with exclusions and unticked folders.
 - **Add to queue …** saves it as a profile and appends it to the queue.
 
@@ -407,6 +410,8 @@ Under **Tools › Login profiles for network drives** you create one profile per
 **Access denied?**
 
 Some folders may only be read by an administrator. **File › Restart as administrator** starts the program with more rights – your settings are kept. After that you can switch on **Backup mode** under **Options › Copy**.
+
+To **always** start the program with administrator rights, switch on **Tools › Settings › Always start as administrator** (or choose it at the end of the setup). Windows then asks for confirmation at every start. Scheduled tasks and command-line runs are not affected.
 
 **Checking timestamps**
 

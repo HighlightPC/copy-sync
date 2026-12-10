@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 
@@ -137,6 +137,10 @@ namespace RobocopyUI
             ["{0} geplante Aufgabe startet jetzt die installierte Version."] = "{0} scheduled task now starts the installed version.",
             ["{0} geplante Aufgaben starten jetzt die installierte Version."] = "{0} scheduled tasks now start the installed version.",
             ["HPC Copy&Sync jetzt starten"] = "Start HPC Copy&Sync now",
+            ["Normal"] = "Normal",
+            ["Als Administrator"] = "As administrator",
+            ["Immer als Administrator"] = "Always as administrator",
+            ["„Immer als Administrator“: Windows fragt dann bei jedem Start nach. Später änderbar unter Extras › Einstellungen."] = "“Always as administrator”: Windows then asks at every start. Can be changed later under Tools › Settings.",
 
             // Entfernen
             ["Version {0} in {1} wird vom Computer entfernt."] = "Version {0} in {1} will be removed from this computer.",

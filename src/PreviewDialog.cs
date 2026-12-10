@@ -69,9 +69,9 @@ namespace RobocopyUI
             return x;
         }
 
-        private bool Excluded(ChangeItem i)
+        /// <summary>Über Dateityp oder Ordner ausgeschlossen – solche Zeilen verschwinden aus der Liste.</summary>
+        private bool Hidden(ChangeItem i)
         {
-            if (exFiles.Contains(i.Rel)) return true;
             if (!i.IsDir && exTypes.Count > 0 && exTypes.Contains(System.IO.Path.GetExtension(i.Rel))) return true;
             foreach (var d in exDirs)
                 if (i.Rel.Length > d.Length && i.Rel[d.Length] == Robo.Sep && i.Rel.StartsWith(d, StringComparison.OrdinalIgnoreCase) || string.Equals(i.Rel, d, StringComparison.OrdinalIgnoreCase)) return true;
@@ -87,7 +87,7 @@ namespace RobocopyUI
 
         public PreviewDialog(Settings s, List<ChangeItem> items, string note, Func<Settings, bool> saveProfile = null, Func<Settings, bool> addQueue = null)
             : base("Vorschau der Änderungen", $"„{Robo.ModeName(s.Mode)}“ von {Robo.NormalizePath(s.Source)} nach {Robo.NormalizePath(s.Destination)} – noch wurde nichts verändert. " +
-                   "Ordner ohne Haken bleiben in diesem Lauf unberührt. Rechtsklick auf eine Datei: dauerhaft ausschließen.", 980)
+                   "Ordner ohne Haken bleiben in diesem Lauf unberührt. Dateien ohne Haken werden dauerhaft ausgeschlossen (Optionen › Filter).", 980)
         {
             twoWay = s.TwoWay;
             settings = s; srcRoot = Robo.NormalizePath(s.Source); dstRoot = Robo.NormalizePath(s.Destination);
@@ -96,6 +96,13 @@ namespace RobocopyUI
             seg = new Segmented(9.25f, "Alle", "Neu", "Geändert", "Wird gelöscht");
             seg.Location = new Point(Pad, Y);
             Controls.Add(seg);
+            var bNone = new FlatButton("Alle abwählen", ButtonKind.Ghost, 110, 30);
+            var bAll = new FlatButton("Alle markieren", ButtonKind.Ghost, 110, 30);
+            bNone.Location = new Point(W - Pad - bNone.PreferredSize.Width, seg.Top);
+            bAll.Location = new Point(bNone.Left - bAll.PreferredSize.Width - Px(4), seg.Top);
+            Controls.Add(bAll); Controls.Add(bNone);
+            bAll.Click += (o, e) => { foreach (var i in shown) if (!i.IsDir) exFiles.Remove(i.Rel); Summary(); list.Invalidate(); };
+            bNone.Click += (o, e) => { foreach (var i in shown) if (!i.IsDir) exFiles.Add(i.Rel); Summary(); list.Invalidate(); };
             Y = seg.Bottom + Px(8);
 
             dirs = NewList(("Ordner", 190), ("Änderungen", 84));
@@ -103,6 +110,19 @@ namespace RobocopyUI
             list = NewList(("Aktion", 150), ("Datei", 362), ("Größe", 86));
             list.VirtualMode = true;
             list.MultiSelect = true;
+            list.CheckBoxes = true;
+            list.MouseDown += (o, e) =>
+            {
+                if (e.Button != MouseButtons.Left) return;
+                var hit = list.HitTest(e.Location);
+                if (hit.Item == null || hit.Location != ListViewHitTestLocations.StateImage) return;
+                Toggle(new[] { hit.Item.Index });
+            };
+            list.KeyDown += (o, e) =>
+            {
+                if (e.KeyCode == Keys.Space) { Toggle(list.SelectedIndices.Cast<int>().ToList()); e.Handled = e.SuppressKeyPress = true; }
+                else if (e.Control && e.KeyCode == Keys.A) { for (int x = 0; x < shown.Count && x < 20000; x++) list.SelectedIndices.Add(x); e.Handled = e.SuppressKeyPress = true; }
+            };
             BuildMenu();
             list.Columns[2].TextAlign = HorizontalAlignment.Right;
             var host = new Panel { BackColor = Theme.BorderStrong, Padding = new Padding(1) };
@@ -176,6 +196,21 @@ namespace RobocopyUI
 
         private readonly ToolTip tip = new ToolTip();
 
+        /// <summary>Haken einer oder mehrerer Zeilen umschalten (Ordner-Zeilen: Ordner ausschließen).</summary>
+        private void Toggle(IList<int> rows)
+        {
+            var items = rows.Where(x => x >= 0 && x < shown.Count).Select(x => shown[x]).ToList();
+            if (items.Count == 0) return;
+            bool hideAny = false;
+            bool check = items.Where(i => !i.IsDir).All(i => exFiles.Contains(i.Rel));     // alle ohne Haken → Haken setzen, sonst entfernen
+            foreach (var i in items)
+            {
+                if (i.IsDir) { exDirs.Add(i.Rel); hideAny = true; }
+                else if (check) exFiles.Remove(i.Rel); else exFiles.Add(i.Rel);
+            }
+            if (hideAny) Refill(); else { Summary(); list.Invalidate(); }
+        }
+
         private void BuildMenu()
         {
             var menu = new ContextMenuStrip();
@@ -217,9 +252,10 @@ namespace RobocopyUI
 
         private ListViewItem Row(ChangeItem i)
         {
-            var it = new ListViewItem(L.T(ActionText(i))) { UseItemStyleForSubItems = false };
-            it.ForeColor = i.Kind == ChangeKind.Delete ? Theme.Error : i.Kind == ChangeKind.Changed ? Theme.Warning : Theme.Success;
-            it.SubItems.Add(i.Rel + (i.IsDir ? Robo.Sep.ToString() : ""));
+            bool on = !exFiles.Contains(i.Rel);
+            var it = new ListViewItem(L.T(ActionText(i))) { UseItemStyleForSubItems = false, Checked = on };
+            it.ForeColor = !on ? Theme.Disabled : i.Kind == ChangeKind.Delete ? Theme.Error : i.Kind == ChangeKind.Changed ? Theme.Warning : Theme.Success;
+            it.SubItems.Add(i.Rel + (i.IsDir ? Robo.Sep.ToString() : "")).ForeColor = on ? Theme.Text : Theme.Disabled;
             it.SubItems.Add(i.IsDir ? "" : Fmt.Bytes(i.Size)).ForeColor = Theme.Muted;
             foreach (ListViewItem.ListViewSubItem si in it.SubItems) si.Font = list.Font;
             return it;
@@ -228,14 +264,27 @@ namespace RobocopyUI
         private void Refill()
         {
             string only = dirs.SelectedItems.Count > 0 ? (string)dirs.SelectedItems[0].Tag : null;
-            var active = all.Where(i => !off.Contains(i.TopDir) && !Excluded(i)).ToList();
-            int exCount = all.Count(i => !i.IsDir && Excluded(i));
             list.SelectedIndices.Clear();
             int kind = seg.Selected - 1;
-            shown = active.Where(i => (kind < 0 || (int)i.Kind == kind) && (only == null || string.Equals(i.TopDir, only, StringComparison.OrdinalIgnoreCase))).ToList();
+            shown = all.Where(i => !off.Contains(i.TopDir) && !Hidden(i)).Where(i => (kind < 0 || (int)i.Kind == kind) && (only == null || string.Equals(i.TopDir, only, StringComparison.OrdinalIgnoreCase))).ToList();
             list.VirtualListSize = 0;
             list.VirtualListSize = shown.Count;
             list.Invalidate();
+            Summary();
+        }
+
+        /// <summary>Summenzeile, Zahlen in der Ordnerliste und Startknopf – ohne die Liste neu aufzubauen.</summary>
+        private void Summary()
+        {
+            var live = all.Where(i => !Hidden(i) && !exFiles.Contains(i.Rel)).ToList();
+            var active = live.Where(i => !off.Contains(i.TopDir)).ToList();
+            int exCount = all.Count(i => !i.IsDir && (Hidden(i) || exFiles.Contains(i.Rel)));
+            var perDir = live.GroupBy(i => i.TopDir, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
+            foreach (ListViewItem d in dirs.Items)
+            {
+                string n = (perDir.TryGetValue((string)d.Tag, out int c) ? c : 0).ToString("N0");
+                if (d.SubItems[1].Text != n) d.SubItems[1].Text = n;
+            }
 
             string Part(ChangeKind k, string one, string many)
             {

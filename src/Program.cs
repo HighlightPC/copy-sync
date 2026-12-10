@@ -14,6 +14,21 @@ namespace RobocopyUI
             cli = CliOptions.Parse(args);
             // Vom Installer aufgerufen: geplante Aufgaben auf diese exe umstellen – nie ein Fenster, auch nicht bei Fehlern.
             if (cli.Retarget) return RetargetQuietly();
+            if (cli.SetAlwaysAdmin) { try { AppPrefs.Current.AlwaysAdmin = true; AppPrefs.Current.Save(); } catch { } }
+            // „Immer als Administrator starten“: nur beim Öffnen von Hand – automatische Läufe und geplante Aufgaben bleiben, wie sie sind.
+            if (AppPrefs.Current.AlwaysAdmin && !cli.Start && !cli.DryRun && !cli.Exit && !cli.Minimized && !cli.Help && !cli.Restart
+                && Environment.OSVersion.Platform == PlatformID.Win32NT && !Robo.IsAdmin())
+            {
+                try
+                {
+                    string rest = string.Join(" ", System.Linq.Enumerable.Select(System.Linq.Enumerable.Where(args,
+                        a => a.TrimStart('/', '-').ToLowerInvariant() != "immer-admin" && a.TrimStart('/', '-').ToLowerInvariant() != "always-admin"), Robo.Quote));
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Application.ExecutablePath, rest)
+                    { UseShellExecute = true, Verb = "runas", WorkingDirectory = Path.GetDirectoryName(Application.ExecutablePath) });
+                    return 0;
+                }
+                catch { /* Bestätigung abgelehnt oder nicht möglich: ohne Administratorrechte weiter */ }
+            }
             Theme.Apply(AppPrefs.Current.Design, AppPrefs.Current.Dark);
             L.Load(AppPrefs.Current.Language);
             string dumpFile = AppPaths.TestEnv("HPC_COPYSYNC_LANG_DUMP");      // nur für die Pflege der Sprachpakete

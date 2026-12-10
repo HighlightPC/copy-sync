@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.IO;
 using System.Linq;
@@ -18,6 +18,7 @@ namespace RobocopyUI
         [DataMember] public string OutputView;         // Kurz | Alle
         [DataMember] public bool WrapOutput;           // lange Zeilen der Ausgabe umbrechen
         [DataMember] public int CloudWatchMinutes;     // Ordner-Zeitstempel in synchronisierten Zielen nachkontrollieren (0 = aus)
+        [DataMember] public bool AlwaysAdmin;          // beim Öffnen von Hand immer mit Administratorrechten starten
         [DataMember] public bool AutoNetDrives;        // als Administrator die Netzlaufwerke des Benutzers beim Start einbinden
         // ab 1.7
         [DataMember] public string Language;           // de | Code eines Sprachpakets
@@ -103,7 +104,7 @@ namespace RobocopyUI
         private static readonly int[] ReportLimits = { 100, 500, 1000, 5000 };
         private readonly AppPrefs prefs;
         private readonly System.Collections.Generic.List<L.Pack> packs = L.Packs();
-        private readonly ToggleSwitch tConfirm, tWrap, tNet, tDark, tLock, tSlim, tDots;
+        private readonly ToggleSwitch tConfirm, tWrap, tNet, tAdmin, tDark, tLock, tSlim, tDots;
         private readonly HpcCombo cbView, cbWatch, cbLang, cbDesign, cbReportMax;
         private int cx, cw;                              // aktuelle Spalte: linker Rand und Breite
 
@@ -156,6 +157,7 @@ namespace RobocopyUI
             Y = top; cx = Pad + cw + gap;
             Section("Start");
             tConfirm = Toggle("Vor Verschieben und Synchronisieren nachfragen", "Aus: „Starten“ beginnt sofort (außer bei ganzen Laufwerken).", p.ConfirmStart);
+            tAdmin = Toggle("Immer als Administrator starten", "Ab dem nächsten Start; Windows fragt jedes Mal nach.", p.AlwaysAdmin);
             Section("Ausgabe");
             cbView = Combo("Ansicht beim Programmstart", p.OutputView == "Alle" ? 1 : 0, "Übersicht", "Alle Zeilen");
             tWrap = Toggle("Lange Zeilen umbrechen", "Aus: eine Zeile je Meldung, mit Rollbalken.", p.WrapOutput);
@@ -214,6 +216,7 @@ namespace RobocopyUI
         public void Apply()
         {
             prefs.ConfirmStart = tConfirm.Checked;
+            prefs.AlwaysAdmin = tAdmin.Checked;
             prefs.OutputView = cbView.SelectedIndex == 1 ? "Alle" : "Kurz";
             prefs.WrapOutput = tWrap.Checked;
             prefs.AutoNetDrives = tNet.Checked;

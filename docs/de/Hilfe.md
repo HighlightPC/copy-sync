@@ -133,7 +133,10 @@ Im Fenster fragt das Programm dann nach. Eine geplante Aufgabe oder ein Lauf üb
 
 Die Schaltfläche **Vorschau** neben „Testlauf“ (oder **Ausführen › Vorschau der Änderungen**, Umschalt+F6) zeigt als Liste, was passieren würde: *Neu*, *Geändert*, *Wird gelöscht*. Links stehen die Ordner der obersten Ebene – nehmen Sie den Haken weg, bleibt dieser Ordner bei diesem Lauf außen vor. **Jetzt starten** führt genau das Angezeigte aus.
 
-- **Einzelne Dateien ausschließen:** Rechtsklick auf eine Datei (oder mehrere markierte) – *Diese Datei ausschließen*, *Alle Dateien dieses Typs ausschließen* oder *Diesen Ordner ausschließen*. Diese Ausschlüsse gelten dauerhaft: Sie stehen danach unter **Optionen › Filter** und werden mit dem Profil gespeichert.
+![Vorschau der Änderungen](../img/de/vorschau.png)
+
+- **Haken vor jeder Datei:** Ohne Haken wird die Datei dauerhaft ausgeschlossen. **Alle markieren** und **Alle abwählen** gelten für die gerade angezeigten Zeilen; die Leertaste schaltet die markierten Zeilen um.
+- **Rechtsklick** auf eine Datei (oder mehrere markierte) – *Diese Datei ausschließen*, *Alle Dateien dieses Typs ausschließen* oder *Diesen Ordner ausschließen*. Diese Ausschlüsse gelten dauerhaft: Sie stehen danach unter **Optionen › Filter** und werden mit dem Profil gespeichert.
 - **Als Profil speichern …** legt den Auftrag so ab, wie die Vorschau ihn zeigt – mit Ausschlüssen und abgewählten Ordnern.
 - **In Warteschlange …** speichert ihn als Profil und hängt ihn an die Warteschlange an.
 
@@ -407,6 +410,8 @@ Unter **Extras › Anmeldeprofile für Netzlaufwerke** legen Sie für jede Freig
 **Zugriff verweigert?**
 
 Manche Ordner darf nur ein Administrator lesen. **Datei › Als Administrator neu starten** startet das Programm mit mehr Rechten – Ihre Einstellungen bleiben erhalten. Danach können Sie unter **Optionen › Kopieren** den **Sicherungsmodus** einschalten.
+
+Soll das Programm **immer** mit Administratorrechten starten, schalten Sie **Extras › Einstellungen › Immer als Administrator starten** ein (oder wählen es am Ende des Setups). Windows fragt dann bei jedem Start nach der Bestätigung. Geplante Aufgaben und Läufe über die Befehlszeile bleiben davon unberührt.
 
 **Zeitstempel kontrollieren**
 
