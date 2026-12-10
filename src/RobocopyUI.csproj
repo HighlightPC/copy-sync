@@ -10,7 +10,7 @@
     <ApplicationIcon>app.ico</ApplicationIcon>
     <Prefer32Bit>false</Prefer32Bit>
     <PlatformTarget>AnyCPU</PlatformTarget>
-    <Version>2.0.0</Version>
+    <Version>2.0.1</Version>
     <Product>HPC Copy&amp;Sync</Product>
     <AssemblyTitle>HPC Copy&amp;Sync – Kopieren mit Original-Zeitstempeln</AssemblyTitle>
     <Description>Grafische Oberfläche für robocopy.exe</Description>

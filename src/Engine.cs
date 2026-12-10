@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -105,6 +106,17 @@ namespace RobocopyUI
         public bool HasTotals => TotalFiles > 0 || TotalBytes > 0;
 
         private static readonly Regex SizeRx = new Regex(@"^\d[\d.,]*(\s?[kmgtKMGT])?$");
+        private static readonly Regex PctRx = new Regex(@"^\s*(\d{1,3}(?:[.,]\d+)?)%\s*$");
+        private long curSize;          // Datei, die robocopy gerade kopiert (ohne /MT steht ihre Zeile vor dem Kopieren)
+        private double curPct = -1;    // Fortschritt innerhalb dieser Datei, -1 = unbekannt
+        /// <summary>true ohne /MT: robocopy schreibt die Dateizeile vor dem Kopieren, mit /MT erst danach.</summary>
+        public bool LinesBeforeCopy;
+        /// <summary>Zeichen, die robocopy ausgegeben hat – sie stecken mit in den Schreib-Bytes des Prozesses.</summary>
+        public long OutputChars;
+
+        /// <summary>Fortschrittszeile von robocopy innerhalb einer Datei („ 12.5%“) – nur ohne /NP und ohne /MT.</summary>
+        public static bool IsProgressLine(string line) => line != null && PctRx.IsMatch(line);
+
         private static readonly Regex ErrorRx = new Regex(@"^\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2} \S+ \d+ \(0x[0-9A-Fa-f]+\)");
 
         public RunTracker(string sourceRoot, long totalFiles, long totalBytes)
@@ -116,6 +128,15 @@ namespace RobocopyUI
         public void Feed(string line)
         {
             if (line == null) return;
+            Interlocked.Add(ref OutputChars, line.Length + 2);
+            var pm = PctRx.Match(line);
+            if (pm.Success)
+            {
+                if (double.TryParse(pm.Groups[1].Value.Replace(',', '.'), System.Globalization.NumberStyles.Float,
+                                    System.Globalization.CultureInfo.InvariantCulture, out double pct))
+                    lock (sync) curPct = Math.Max(0, Math.Min(100, pct));
+                return;
+            }
             lock (sync)
             {
                 tail.Enqueue(line);
@@ -141,6 +162,7 @@ namespace RobocopyUI
 
                 DoneFiles++;
                 DoneBytes += size;
+                curSize = size; curPct = -1;
                 string full = IsRooted(last) ? last : currentDir + last;
                 string rel = RelativeToSource(full);
                 if (rel != null && Copied.Count < 2_000_000) Copied.Add(new CopiedFile { Rel = rel, Size = size });
@@ -177,7 +199,13 @@ namespace RobocopyUI
 
         public (long files, long bytes, long extras, long errors) Snapshot()
         {
-            lock (sync) return (DoneFiles, DoneBytes, Extras, ErrorLines);
+            lock (sync)
+            {
+                // Ohne /MT meldet robocopy eine Datei vor dem Kopieren: den noch fehlenden Teil abziehen –
+                // laut Prozentzeilen, ohne diese (/NP) die ganze Datei. Mit /MT steht die Zeile erst nach dem Kopieren.
+                long open = !LinesBeforeCopy ? 0 : curPct >= 0 ? (long)(curSize * (100 - curPct) / 100) : curSize;
+                return (DoneFiles, Math.Max(0, DoneBytes - open), Extras, ErrorLines);
+            }
         }
 
         public List<CopiedFile> CopiedSnapshot() { lock (sync) return Copied.ToList(); }
@@ -283,6 +311,25 @@ namespace RobocopyUI
         [DllImport("ntdll.dll")] private static extern int NtResumeProcess(IntPtr processHandle);
 
         public static bool IsWindows => Environment.OSVersion.Platform == PlatformID.Win32NT;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct IO_COUNTERS
+        {
+            public ulong ReadOperationCount, WriteOperationCount, OtherOperationCount;
+            public ulong ReadTransferCount, WriteTransferCount, OtherTransferCount;
+        }
+        [DllImport("kernel32.dll", SetLastError = true)] private static extern bool GetProcessIoCounters(IntPtr hProcess, out IO_COUNTERS counters);
+
+        /// <summary>
+        /// Bytes, die der Prozess bisher geschrieben hat (Dateien, Netzwerkfreigaben, Ausgabe) – auch mitten in einer Datei
+        /// und mit /MT. -1, wenn nicht ermittelbar (nicht Windows, Prozess beendet).
+        /// </summary>
+        public static long WrittenBytes(Process p)
+        {
+            if (!IsWindows || p == null) return -1;
+            try { return GetProcessIoCounters(p.Handle, out var c) ? (long)Math.Min(c.WriteTransferCount, long.MaxValue) : -1; }
+            catch { return -1; }
+        }
 
         public static void Suspend(Process p)
         {

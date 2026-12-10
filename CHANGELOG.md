@@ -3,6 +3,14 @@
 All notable changes to HPC Copy&Sync. The newest version comes first.
 The German release notes with all details ship with every release (`Neu-in-x.y.z.txt`).
 
+## 2.0.1
+
+### Fixed
+- **Progress during the copy is now live in every case.** Before, the display only counted files robocopy had reported: with multi-threading (/MT) a file is reported only when it is finished, so one big file (e.g. a 45 GB backup image) stayed at 0 % until the end, and without /MT a large file counted as done as soon as it started. Percent, amount, speed and remaining time now follow the bytes robocopy actually writes – within large files and with any number of threads. When the analysis finds at most 4 files of 256 MB or more on average, the program also copies without /MT and evaluates robocopy's own percentage (not with a log file or with /MT or /NP under extra switches).
+
+### Changed
+- Help: pictures retaken in German and English (Tools menu, paths, queue, confirmation, error list, report).
+
 ## 2.0.0
 
 ### Changed

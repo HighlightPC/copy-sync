@@ -15,7 +15,7 @@ namespace RobocopyUI
     public sealed partial class MainForm : Form
     {
         private const string AppName = "HPC Copy&Sync";
-        private static readonly string AppVer = "2.0.0";
+        private static readonly string AppVer = "2.0.1";
         private static readonly string CfgDir = AppPaths.Data;
         private static readonly string OldCfgDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RobocopyUI");
         private static readonly string CfgFile = Path.Combine(CfgDir, "letzte-einstellungen.json");
