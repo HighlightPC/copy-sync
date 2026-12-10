@@ -253,7 +253,8 @@ namespace RobocopyUI
         private ListViewItem Row(ChangeItem i)
         {
             bool on = !exFiles.Contains(i.Rel);
-            var it = new ListViewItem(L.T(ActionText(i))) { UseItemStyleForSubItems = false, Checked = on };
+            var it = new ListViewItem(L.T(ActionText(i))) { UseItemStyleForSubItems = false };
+            it.StateImageIndex = on ? 1 : 0;   // nicht „Checked = false“: im virtuellen Modus bliebe das Kästchen sonst unsichtbar
             it.ForeColor = !on ? Theme.Disabled : i.Kind == ChangeKind.Delete ? Theme.Error : i.Kind == ChangeKind.Changed ? Theme.Warning : Theme.Success;
             it.SubItems.Add(i.Rel + (i.IsDir ? Robo.Sep.ToString() : "")).ForeColor = on ? Theme.Text : Theme.Disabled;
             it.SubItems.Add(i.IsDir ? "" : Fmt.Bytes(i.Size)).ForeColor = Theme.Muted;
