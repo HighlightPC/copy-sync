@@ -272,6 +272,7 @@ namespace RobocopyUI
                     var t = tracker;
                     if (t == null) break;
                     var (files, bytes, extras, errors) = t.Snapshot();
+                    bytes = Math.Max(bytes, LiveWrittenBytes(t));
                     var active = ActiveTime(copyStart, copyPausedBase);
                     double rate = active.TotalSeconds >= 2 ? bytes / active.TotalSeconds : 0;
                     var parts = new List<string>();
@@ -312,6 +313,19 @@ namespace RobocopyUI
                     break;
                 }
             }
+        }
+
+        // Schreib-Bytes von robocopy: zeigen den Fortschritt auch innerhalb großer Dateien und mit /MT,
+        // wo robocopy eine Datei erst nach dem Kopieren meldet. Abzüglich der Bildschirm- und Protokollausgabe.
+        private long ioWritten = -1;
+        private int ioLogFactor = 1;
+        private long LiveWrittenBytes(RunTracker t)
+        {
+            if (runDry) return 0;
+            long w = ProcessControl.WrittenBytes(proc);
+            if (w >= 0) ioWritten = w;
+            if (ioWritten <= 0) return 0;
+            return Math.Max(0, ioWritten - System.Threading.Interlocked.Read(ref t.OutputChars) * ioLogFactor);
         }
 
         private void UpdatePauseUi()
@@ -821,7 +835,14 @@ namespace RobocopyUI
                         ? "Eine große Datei: Es wird ohne /MT kopiert, damit der Fortschritt innerhalb der Datei sichtbar ist."
                         : $"{totalFiles:N0} große Dateien: Es wird ohne /MT kopiert, damit der Fortschritt innerhalb der Dateien sichtbar ist.");
                 }
-                tracker = new RunTracker(src, totalFiles, totalBytes);
+                tracker = new RunTracker(src, totalFiles, totalBytes)
+                {
+                    LinesBeforeCopy = !args.Any(a => a.StartsWith("/MT", StringComparison.OrdinalIgnoreCase))
+                };
+                ioWritten = -1;
+                // Ausgabe geht an das Fenster (1 Byte je Zeichen) und ggf. in die Protokolldatei (Unicode 2 Bytes)
+                ioLogFactor = 1 + (args.Any(a => a.StartsWith("/UNILOG", StringComparison.OrdinalIgnoreCase)) ? 2
+                                 : args.Any(a => a.StartsWith("/LOG", StringComparison.OrdinalIgnoreCase)) ? 1 : 0);
                 var tr = tracker;
                 var fc = new FailureCollector(src, dst);
                 phase = Phase.Copy;
