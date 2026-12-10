@@ -229,6 +229,8 @@
   ", {0} im Ziel zu löschen": ", {0} to delete in the destination",
   "Analyse: {0} Dateien ({1}) zu kopieren, {2} bereits aktuell{3}": "Analysis: {0} files ({1}) to copy, {2} already up to date{3}",
   "Analyse nicht auswertbar – Fortschritt wird ohne Prozentangabe angezeigt.": "Analysis could not be evaluated – progress is shown without a percentage.",
+  "Eine große Datei: Es wird ohne /MT kopiert, damit der Fortschritt innerhalb der Datei sichtbar ist.": "One large file: copying without /MT so that the progress within the file is visible.",
+  "{0} große Dateien: Es wird ohne /MT kopiert, damit der Fortschritt innerhalb der Dateien sichtbar ist.": "{0} large files: copying without /MT so that the progress within the files is visible.",
   ">>> robocopy konnte nicht gestartet werden: {0}": ">>> robocopy could not be started: {0}",
   "Start fehlgeschlagen.": "Start failed.",
   ">>> Angehalten – das Zeitlimit der Aufgabe ist erreicht.": ">>> Paused – the task's time limit has been reached.",

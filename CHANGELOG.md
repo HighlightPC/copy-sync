@@ -5,6 +5,9 @@ The German release notes with all details ship with every release (`Neu-in-x.y.z
 
 ## 2.0.1
 
+### Fixed
+- **Progress for large single files**: with multi-threading (/MT) robocopy reports a file only when it is finished, so copying one big file (e.g. a 45 GB backup image) stayed at 0 % until the end. When the analysis finds at most 4 files of 256 MB or more on average, the program now copies without /MT and shows percent, speed and remaining time within the file. Not with a log file or with /MT or /NP under extra switches.
+
 ### Changed
 - Help: pictures retaken in German and English (Tools menu, paths, queue, confirmation, error list, report).
 

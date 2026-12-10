@@ -351,6 +351,18 @@ namespace RobocopyUI
         /// <summary>robocopy starten und auf das Ende warten. Jede Ausgabezeile geht an onLine (Hintergrund-Thread).</summary>
         private string runPriority = "Normal";
 
+        /// <summary>
+        /// Ohne /MT kopieren, wenn laut Vorab-Analyse nur wenige, große Dateien anstehen (höchstens 4, im Schnitt ab 256 MB).
+        /// Nicht mit Protokolldatei (die Prozentzeilen landeten darin) und nicht, wenn /MT oder /NP unter „Weitere Schalter“ steht.
+        /// </summary>
+        private static bool UseFileProgress(List<string> args, long totalFiles, long totalBytes, Settings s)
+        {
+            if (totalFiles < 1 || totalFiles > 4 || totalBytes / totalFiles < 256L * 1024 * 1024) return false;
+            if ((s.LogFile ?? "").Trim().Length > 0) return false;
+            if (Robo.SplitExtra(s.ExtraArgs).Any(a => a.StartsWith("/MT", StringComparison.OrdinalIgnoreCase) || a.Equals("/NP", StringComparison.OrdinalIgnoreCase))) return false;
+            return args.Any(a => a.StartsWith("/MT", StringComparison.OrdinalIgnoreCase) || a.Equals("/NP", StringComparison.OrdinalIgnoreCase));
+        }
+
         private async Task<int> RunRobocopy(List<string> args, Action<string> onLine)
         {
             var enc = Robo.OemEncoding();
@@ -800,13 +812,22 @@ namespace RobocopyUI
                 // 3) Robocopy
                 if (!dryRun && !await EnsureGuard(null)) return;
                 if (!await FinishCollect()) return;
+                // Wenige große Dateien (z. B. ein Backup-Abbild): /MT bringt dafür nichts, verbirgt aber den Fortschritt
+                // innerhalb der Datei – die Anzeige bliebe bis zum Ende bei 0 %. Dann ohne /MT und /NP kopieren.
+                if (!dryRun && UseFileProgress(args, totalFiles, totalBytes, s))
+                {
+                    args.RemoveAll(a => a.StartsWith("/MT", StringComparison.OrdinalIgnoreCase) || a.Equals("/NP", StringComparison.OrdinalIgnoreCase));
+                    Log(totalFiles == 1
+                        ? "Eine große Datei: Es wird ohne /MT kopiert, damit der Fortschritt innerhalb der Datei sichtbar ist."
+                        : $"{totalFiles:N0} große Dateien: Es wird ohne /MT kopiert, damit der Fortschritt innerhalb der Dateien sichtbar ist.");
+                }
                 tracker = new RunTracker(src, totalFiles, totalBytes);
                 var tr = tracker;
                 var fc = new FailureCollector(src, dst);
                 phase = Phase.Copy;
                 copyStart = DateTime.Now; copyPausedBase = pausedTotal;
                 SetStatus(dryRun ? "Testlauf läuft …" : modeName + " läuft …");
-                try { code = await RunRobocopy(args, l => { Log(RunTracker.Pretty(l)); tr.Feed(l); fc.Feed(l); }); }
+                try { code = await RunRobocopy(args, l => { if (!RunTracker.IsProgressLine(l)) Log(RunTracker.Pretty(l)); tr.Feed(l); fc.Feed(l); }); }
                 catch (Exception ex)
                 {
                     Log(">>> robocopy konnte nicht gestartet werden: " + ex.Message);
