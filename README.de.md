@@ -40,7 +40,7 @@ Die aktuelle Version gibt es auf der [Releases-Seite](../../releases/latest):
 
 **Voraussetzung:** Windows 10 oder Windows 11. `robocopy` und das .NET Framework 4.8 sind dort bereits enthalten.
 
-**Prüfsumme und Virenprüfung (Setup 2.0.0):** SHA-256 `0550b49503d75e710b1fb5bb05ff9c24d4dcc61239b0c8c42995867a1138bd83` · [Ergebnis bei VirusTotal](https://www.virustotal.com/gui/file/0550b49503d75e710b1fb5bb05ff9c24d4dcc61239b0c8c42995867a1138bd83). Die Prüfsummen aller Dateien stehen in `SHA256SUMS.txt` beim Release. Die Dateien sind nicht signiert – Windows SmartScreen oder ein Virenscanner fragt deshalb unter Umständen nach.
+**Prüfsumme und Virenprüfung (Setup 2.0.1):** SHA-256 `65583c25f62e8e230132a17109bdaf3cc0ab4c173d76af5feb96de601dfadb84` · [Ergebnis bei VirusTotal](https://www.virustotal.com/gui/file/65583c25f62e8e230132a17109bdaf3cc0ab4c173d76af5feb96de601dfadb84). Die Prüfsummen aller Dateien stehen in `SHA256SUMS.txt` beim Release. Die Dateien sind nicht signiert – Windows SmartScreen oder ein Virenscanner fragt deshalb unter Umständen nach.
 
 > Die Downloads sind nicht signiert. Windows SmartScreen fragt deshalb beim ersten Start eventuell nach („Weitere Informationen“ › „Trotzdem ausführen“).
 
