@@ -6,6 +6,8 @@ Copy&Sync ist eine leicht bedienbare Oberfläche für `robocopy`, das zuverläss
 
 🇬🇧 [English version of this page](README.md)
 
+🌐 **Website mit Bildern und Download:** [highlight-pc.de/copy-sync](https://www.highlight-pc.de/copy-sync/)
+
 ![Das Hauptfenster](docs/img/de/fenster.png)
 
 ## Funktionen
@@ -37,6 +39,8 @@ Die aktuelle Version gibt es auf der [Releases-Seite](../../releases/latest):
 | `HPC-CopySync-Portable-x.y.z.zip` | ohne Installation starten, z. B. vom USB-Stick |
 
 **Voraussetzung:** Windows 10 oder Windows 11. `robocopy` und das .NET Framework 4.8 sind dort bereits enthalten.
+
+**Prüfsumme und Virenprüfung (Setup 2.0.0):** SHA-256 `7742c49aa35f0e2099455ff43687aecade1f9d03cb3b5c316d1c6e0cf02292cc` · [Ergebnis bei VirusTotal](https://www.virustotal.com/gui/file/7742c49aa35f0e2099455ff43687aecade1f9d03cb3b5c316d1c6e0cf02292cc). Die Prüfsummen aller Dateien stehen in `SHA256SUMS.txt` beim Release. Die Dateien sind nicht signiert – Windows SmartScreen oder ein Virenscanner fragt deshalb unter Umständen nach.
 
 > Die Downloads sind nicht signiert. Windows SmartScreen fragt deshalb beim ersten Start eventuell nach („Weitere Informationen“ › „Trotzdem ausführen“).
 
