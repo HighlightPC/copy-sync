@@ -86,3 +86,11 @@ There is no automated test suite in the repository yet. Before a release, please
 Useful for automated checks: the environment variable `HPC_COPYSYNC_HELP_NOOPEN=1` prevents the help from opening a browser.
 
 Development and the automated checks so far were done on Linux with Mono and a simulated `robocopy`; the publisher tests every release manually on Windows. Features that depend on Windows itself (Task Scheduler, OneDrive, native scroll bars, rounded menus on Windows 11) cannot be checked on Linux – please test changes in these areas on real Windows.
+
+## Publishing a release
+
+Releases are published by GitHub Actions on `main`:
+
+1. Raise the version (`src/RobocopyUI.csproj`, `setup/Setup.csproj`, `setup/SetupEngine.cs`, `src/MainForm.cs`, `src/Sprachen/en.lang.json`, setup name in the help) and add a `## <version>` section to `CHANGELOG.md`.
+2. Add the German release notes as `docs/release-notes/Neu-in-<version>.txt`.
+3. Merge into `main`. The build then creates the tag `v<version>` and publishes the release with setup, portable ZIP, `SHA256SUMS.txt` and the release notes (`tools/publish_release.sh`). Without the release notes file nothing is published.

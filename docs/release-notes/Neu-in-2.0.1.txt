@@ -1,0 +1,17 @@
+HPC Copy&Sync 2.0.1
+===================
+
+Fortschrittsanzeige während des Kopierens – jetzt in jedem Fall live
+- Prozent, Menge, Tempo und Restzeit folgen den Daten, die tatsächlich geschrieben
+  werden – auch mitten in großen Dateien und mit mehreren Threads (/MT).
+- Bisher zählte die Anzeige nur fertig gemeldete Dateien. Mit /MT meldet robocopy eine
+  Datei aber erst, wenn sie fertig ist: Eine einzelne große Datei (z. B. ein 45-GB-
+  Backup-Abbild) stand deshalb bis zum Ende auf „0 %“, obwohl kopiert wurde.
+- Stehen laut Analyse nur wenige große Dateien an (höchstens 4, im Schnitt ab 256 MB),
+  kopiert das Programm ohne /MT – für einzelne Dateien bringt /MT keinen Vorteil – und
+  wertet zusätzlich die Prozentangabe von robocopy aus. Das gilt nicht mit
+  Protokolldatei oder wenn /MT oder /NP unter „Weitere Schalter“ steht.
+
+Hilfe
+- Bilder in Deutsch und Englisch neu aufgenommen (Menü Extras, Quelle und Ziel,
+  Warteschlange, Rückfrage, Fehlerliste, Bericht).
