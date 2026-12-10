@@ -40,7 +40,7 @@ Get the latest version from the [Releases page](../../releases/latest):
 
 **Requirements:** Windows 10 or Windows 11. `robocopy` and the .NET Framework 4.8 are already part of these systems.
 
-**Checksum and virus scan (setup 2.0.0):** SHA-256 `7742c49aa35f0e2099455ff43687aecade1f9d03cb3b5c316d1c6e0cf02292cc` · [result on VirusTotal](https://www.virustotal.com/gui/file/7742c49aa35f0e2099455ff43687aecade1f9d03cb3b5c316d1c6e0cf02292cc). The checksums of all files are in `SHA256SUMS.txt` on the release. The files are not code-signed, so Windows SmartScreen or a virus scanner may ask for confirmation.
+**Checksum and virus scan (setup 2.0.0):** SHA-256 `0550b49503d75e710b1fb5bb05ff9c24d4dcc61239b0c8c42995867a1138bd83` · [result on VirusTotal](https://www.virustotal.com/gui/file/0550b49503d75e710b1fb5bb05ff9c24d4dcc61239b0c8c42995867a1138bd83). The checksums of all files are in `SHA256SUMS.txt` on the release. The files are not code-signed, so Windows SmartScreen or a virus scanner may ask for confirmation.
 
 > The downloads are not code-signed. Windows SmartScreen may therefore ask for confirmation on first start ("More info" › "Run anyway").
 
