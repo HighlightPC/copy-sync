@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <AssemblyName>HPC-CopySync-Setup</AssemblyName>
+    <RootNamespace>RobocopyUI</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\src\app.ico</ApplicationIcon>
+    <Prefer32Bit>false</Prefer32Bit>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Version>2.0.0</Version>
+    <Product>HPC Copy&amp;Sync</Product>
+    <AssemblyTitle>HPC Copy&amp;Sync – Setup</AssemblyTitle>
+    <Description>Installiert HPC Copy&amp;Sync</Description>
+    <Copyright>Highlight PC 2026</Copyright><Company>Highlight PC</Company>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>de</SatelliteResourceLanguages>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="..\src\Theme.cs" Link="Shared\Theme.cs" />
+    <Compile Include="..\src\Dialogs.cs" Link="Shared\Dialogs.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="..\src\hpc-logo-white.png" LogicalName="hpc-logo-white.png" />
+    <EmbeddedResource Include="..\src\bin\Release\net48\HPC-CopySync.exe" LogicalName="payload.exe" />
+  </ItemGroup>
+</Project>

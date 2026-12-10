@@ -1,0 +1,176 @@
+# Changelog
+
+All notable changes to HPC Copy&Sync. The newest version comes first.
+The German release notes with all details ship with every release (`Neu-in-x.y.z.txt`).
+
+## 2.0.0
+
+### Changed
+- **New name: HPC Copy&Sync** (before: HPC TrueCopy&Sync). Program file `HPC-CopySync.exe`, folders `HPC CopySync`, task folder `\HPC CopySync\`, winget id `HighlightPC.CopySync`. Setup and program take over an existing installation: program folder, settings, profiles, login profiles, shortcuts, context menu and scheduled tasks are moved or retargeted.
+- **Delete guard is on by default (50 %)** – also for existing profiles and tasks. An unattended run that would delete that much stops with exit code 16.
+
+### Added
+- **Delete guard** (Options › Security): stops before deleting when the source is empty or a conspicuous share of the files would be deleted (at least 10 files). The window asks; tasks and command-line runs stop.
+- **Preview of changes** (Run menu, Shift+F6): list of new, changed and to-be-deleted files; top-level folders can be unticked for this run.
+- **New mode "Two-way sync"**: copies in both directions, the newer file wins, nothing is deleted.
+- **Two-way sync with deletions** (Options › Security): the program remembers the state of both folders and carries deletions over; a file deleted on one side but changed on the other is kept and copied back. With "Keep versions" deleted files go to the versions folder.
+- **Start on events**: "Watch folder – start on changes" (Run menu, command line `/ueberwachen`) and the new task trigger "When a drive is plugged in" (NTFS drives).
+- **Read open files via a shadow copy (VSS)** (Options › Copy; administrator, local source drives).
+- Settings › Report: limit for the file list in the report (100, 500, 1,000 or 5,000 files per job).
+
+## 1.9.0
+
+### Added
+- **Login profiles for network drives** (Tools menu): any number of shares, each with its own user, password and optional drive letter. The program connects the share a job needs by itself – in the queue and in scheduled tasks as well. Passwords are kept in the Windows Credential Manager, never in a file of the program.
+
+### Changed
+- The program folder is now `HPC TrueCopySync` (before: `HPC TrueCopy`). The setup moves an existing installation, removes the old folder and retargets shortcuts, context menu and scheduled tasks. Settings, profiles and tasks are kept.
+
+### Performance
+- Source and destination are checked in the background – an unreachable NAS no longer freezes the window for 20–60 seconds.
+- With "Keep versions" the folder tree is scanned one time less per run (the list pass also delivers the totals); folder timestamps of the source are collected while this runs.
+- Folder timestamps are applied with one access per folder instead of several.
+- The list of copied files is released after the run; the report lists the first 5,000 files and states the total.
+
+## 1.8.1
+
+### Added
+- **Setup in German and English**: the language follows the Windows display language and can be switched on the first page (`/sprache:de|en` for silent installations).
+- On its very first start the program uses the language chosen in the setup, otherwise the Windows display language.
+- "About" window: license notice, link to the publisher.
+
+### Security
+An independent review of the source code led to these changes:
+- Scheduled tasks with highest privileges are **sealed** (checksum of profile and options inside the task, verified at start); warning when the program is stored in a folder that can be changed without administrator rights.
+- Uninstalling an "all users" installation no longer elevates a copy in `%TEMP%`; system programs (`cmd`, `explorer`, `shutdown`) are started with their full path.
+- Delete switches under "Additional parameters" (`/MIR`, `/PURGE`, `/MOV`, `/MOVE`) always ask for confirmation and are included in the safety checks; switches in the file filter or exclusion lists are rejected.
+- "Keep versions" also works when `/NC`, `/NS` or `/TS` are entered as additional parameters.
+- "Source inside destination" is detected for mapped drives vs. UNC paths as well.
+- PowerShell export: typographic quotation marks in folder names can no longer break the script.
+- A task password is never passed on a command line; test hooks are inactive on Windows; files referenced in a task history are only opened or deleted if they are logs or reports; language packs can no longer stall the program (pattern time limit).
+
+### Performance
+- Output view "All": after very long runs only the last 30,000 lines are rebuilt in the window (the saved output stays complete) – no more multi-second freezes.
+- "Keep versions": the list of affected files is evaluated in the background and much faster for large trees.
+- Cleaning up old versions no longer follows folder links (junctions).
+
+### Changed
+- License: GNU General Public License, version 3 (see `NOTICE.md`).
+- The OneDrive fix from 1.7.1 is confirmed on a real OneDrive; all functions were tested on Windows.
+
+## 1.8.0
+
+### Added
+- **Illustrated help** in German and English, built into the program (F1, *Help › Open help*) and readable online in [`docs/`](docs/).
+- **Help dots**: a small "?" on every tile opens a short explanation with a link to the matching help chapter. Can be switched off in the settings.
+- **Swap button** between source and destination to reverse the direction.
+- **Portable mode**: with a file `portable.txt` next to the program, all data is stored in the `Daten` folder beside it. Shipped as a separate portable ZIP.
+- **Slim scroll bars** in the main window (can be switched off in the settings).
+
+### Changed
+- Menus and drop-down lists redesigned (rounded hover, own check marks, more spacing).
+- Mode tiles: *Move* is now amber and *Synchronize* violet instead of red; the tiles grow with their text so nothing is cut off.
+- More space between the title and the version badge in the header.
+
+### Fixed
+- The right-hand text of the status bar was cut off.
+- Remaining German texts in the English interface (confirmation dialogs).
+
+## 1.7.1
+
+### Added
+- OneDrive: folders that were already synchronized keep their "in sync" state after their date has been restored; *Tools › Clean up cloud status of the destination folders …* repairs folders that are already affected.
+
+### Changed
+- English language pack completed (composed messages, scheduler texts, reports).
+
+## 1.7.0
+
+### Added
+- New name **HPC Copy&Sync** (file names, folders and task names stay unchanged, so existing profiles and tasks keep working).
+- **Languages**: German and English, extendable with language packs (`xx.lang.json`).
+- **Dark mode** and three themes (HPC Green, Ocean, Graphite).
+- **Movable tiles**: drag any tile by its title to another position or column.
+- **Detachable output**: show the output in its own window (F11), e.g. on a second screen.
+
+## 1.6.4
+
+### Added
+- Output view "Overview" (program messages and result only) and a result line after every run.
+- **Settings window** for everything that applies to the whole program (confirmations, output view, network drives, OneDrive re-check duration).
+
+### Changed
+- Long lines wrap instead of being cut off; shorter messages.
+
+## 1.6.3
+
+### Fixed
+- Setup: a pointless "Cancel the installation?" question appeared during a normal installation.
+
+## 1.6.2
+
+### Added
+- Folder dates in OneDrive and other synchronized destinations are read back and re-applied when the synchronization changes them.
+
+### Changed
+- Redesigned drop-down fields that are clearly recognizable as a selection.
+
+## 1.6.1
+
+### Fixed
+- Network drives were missing in the folder picker when the program ran as administrator; persistent network drives are now connected for the elevated session.
+
+## 1.6
+
+### Added
+- **Task scheduler**: daily, weekly, monthly, once, at logon, at system start; several times per day, repetition, validity period, preview of the next runs.
+- Conditions (catch up missed runs, wait for source and destination, minimum free space, network), run without logon, time limit, retries, commands before and after the run, action when finished.
+- Notifications, history per task, entries in the Windows event log (1000/1001/1002) for monitoring software.
+- **Speed page**: presets, threads, priority, speed limit, unbuffered copying, SMB compression, copy hours.
+- Command line switch `/aufgabe:Name`.
+
+## 1.5
+
+### Added
+- **Copy report** as PDF or HTML (title, customer/order, editor, remark, optional file list); automatic report after every real run.
+- **Restart as administrator** with the current settings; mapped network drives are converted to UNC paths.
+- **Backup mode** (`/B`, `/ZB`) for files the account has no read permission for.
+- **Installer** in Highlight PC design: for all users or just for the current user, shortcuts, Explorer context menu, entry under "Apps", update of an existing installation, silent mode (`/still`).
+
+## 1.4
+
+### Added
+- **Keep versions**: whatever would be deleted or overwritten is first moved to `_Versionen` in the destination, with automatic clean-up after N days.
+- **Error list** with error code, reason, tip and "Retry" for just the failed files.
+- **Logon to network shares** (optionally stored in the Windows Credential Manager; the program itself stores no password).
+- **Explorer context menu** "Copy with HPC CopySync …".
+- Command line switches `/quelle:` and `/ziel:`.
+
+## 1.3
+
+### Added
+- Output filter "Errors & warnings only" (F9) with counter.
+- **Queue**: run several profiles one after another, optionally stop on error.
+- **Scheduled tasks** via the Windows Task Scheduler (daily, weekdays, at logon) and a task overview.
+- **Command line**: `HPC-CopySync.exe Profile.json /start /beenden /minimiert …` with exit codes; a log file for every unattended run.
+
+## 1.2
+
+### Added
+- New name **HPC CopySync** (before: RobocopyUI); settings move to `%APPDATA%\HPC CopySync`.
+- Real progress (percent, files, MB/s, remaining time), result card after every run, pause/resume (F8).
+- Notification at the end, optional shutdown.
+- **Verification** after copying: size and timestamp (quick) or byte by byte (thorough).
+- Network options (threads, bandwidth limit, SMB compression, time window), filters by file age and size.
+- Paste an existing robocopy command; export as PowerShell script.
+- Colored output.
+
+## 1.1
+
+### Changed
+- Interface in Highlight PC design (header with logo, tiles, colors).
+
+## 1.0
+
+### Added
+- First version as "RobocopyUI": graphical interface for `robocopy` with source, destination, the modes Copy, Move and Synchronize, test run, profiles, and the restoring of folder timestamps after copying.

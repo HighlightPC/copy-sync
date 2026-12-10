@@ -1,0 +1,43 @@
+name: Bug report / Fehler melden
+description: Something does not work as expected · Etwas funktioniert nicht wie erwartet
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! English or German – whatever is easier for you.
+        **Please remove names, paths and server names you do not want to publish.**
+  - type: input
+    id: version
+    attributes:
+      label: Program version / Programmversion
+      description: Help › About · Hilfe › Über
+      placeholder: "2.0.0 (Setup / Portable)"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: "Windows 11 24H2"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / Was ist passiert?
+      description: What did you do, what did you expect, what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Robocopy command / Robocopy-Befehl
+      description: From the tile "Robocopy command" (if it is a copy problem)
+      render: text
+  - type: textarea
+    id: output
+    attributes:
+      label: Output / Ausgabe
+      description: Relevant lines from the output (Tools › Save output …)
+      render: text

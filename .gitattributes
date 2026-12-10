@@ -1,0 +1,9 @@
+* text=auto
+*.sh   text eol=lf
+*.py   text eol=lf
+*.png  binary
+*.ico  binary
+*.exe  binary
+*.zip  binary
+tools/portable/*.txt -text
+src/Hilfe/*.html linguist-generated=true

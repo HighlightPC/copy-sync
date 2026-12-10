@@ -1,0 +1,7 @@
+HPC Copy&Sync – Portable
+
+Diese Datei schaltet den Portable-Modus ein: Alle Daten liegen im Ordner "Daten" neben dem Programm.
+Datei löschen = normale Speicherorte (%APPDATA%\HPC CopySync).
+
+This file switches on portable mode: all data is stored in the "Daten" folder next to the program.
+Delete the file = normal locations (%APPDATA%\HPC CopySync).

@@ -1,0 +1,18 @@
+# Build output
+bin/
+obj/
+dist/
+.vs/
+*.user
+*.suo
+
+# Release files belong on the GitHub Releases page, not in the repository
+*.zip
+*-Setup-*.exe
+/HPC-CopySync.exe
+
+# Data folder of the portable mode
+Daten/
+
+# Python
+__pycache__/

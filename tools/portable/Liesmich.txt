@@ -1,0 +1,27 @@
+HPC Copy&Sync – Portable Version
+====================================
+
+Starten
+- ZIP vollständig entpacken (z. B. auf einen USB-Stick) und HPC-CopySync.exe starten.
+- Eine Installation ist nicht nötig. Voraussetzung: Windows 10 oder 11.
+
+Was ist anders als bei der installierten Version?
+- Die Datei "portable.txt" neben dem Programm schaltet den Portable-Modus ein.
+- Einstellungen, Profile, Sprachpakete, Protokolle und Berichte liegen im Ordner "Daten"
+  neben dem Programm. Im Windows-Benutzerprofil wird nichts gespeichert.
+- In der Statuszeile unten steht "Portable".
+
+Bitte beachten
+- Der Ordner muss beschreibbar sein. Ist er es nicht (z. B. schreibgeschützter Stick oder
+  "C:\Programme"), verwendet das Programm die normalen Speicherorte.
+- Geplante Aufgaben und das Explorer-Kontextmenü werden auf dem jeweiligen PC in Windows
+  eingetragen und merken sich den Speicherort des Programms. Ändert sich der Laufwerks-
+  buchstabe des Sticks, funktionieren sie nicht mehr. Das Programm weist vorher darauf hin.
+- Die Programme sind nicht digital signiert. Windows SmartScreen fragt beim ersten Start
+  eventuell nach: "Weitere Informationen" › "Trotzdem ausführen".
+
+Hilfe
+- Im Programm: Taste F1 (bebilderte Hilfe, Deutsch und Englisch).
+
+Freie Software unter der GNU GPL, Version 3 (siehe LICENSE.txt und NOTICE.txt). Ohne Gewährleistung. Vor dem Verschieben oder
+Synchronisieren immer erst einen Testlauf (F6) machen.

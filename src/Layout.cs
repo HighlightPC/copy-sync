@@ -1,0 +1,272 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+using System.Windows.Forms;
+
+namespace RobocopyUI
+{
+    // =========================================================================
+    //  Frei anordenbare Kacheln (neu in 1.7)
+    //  Zwei Spalten; jede Kachel lässt sich an ihrer Titelzeile in eine andere Position
+    //  oder Spalte ziehen. Die Kachel „Ausgabe“ füllt den Rest ihrer Spalte und kann
+    //  als eigenes Fenster abgekoppelt werden.
+    // =========================================================================
+    internal sealed class TileLayout
+    {
+        public const string DefaultOrder = "paths,mode,opt|cmd,run,out";
+        public const string FillId = "out";
+
+        private readonly Form form;
+        private readonly Dictionary<string, Control> tiles = new Dictionary<string, Control>();
+        private readonly List<string>[] cols = { new List<string>(), new List<string>() };
+        public readonly Panel[] Hosts = new Panel[2];
+        private readonly TableLayoutPanel[] tables = new TableLayoutPanel[2];
+        private readonly Panel marker;
+        private string dragId;
+        private Point dragStart;
+        private bool dragging, updating;
+
+        public bool Locked;
+        public bool Floating { get; private set; }
+        public bool MarkerVisible => marker.Visible;
+        public event Action Changed;
+        public event Action<Point> DetachRequested;
+
+        public TileLayout(Form form)
+        {
+            this.form = form;
+            for (int i = 0; i < 2; i++)
+            {
+                Hosts[i] = new Panel
+                {
+                    Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.Surface,
+                    Margin = i == 0 ? new Padding(0, 0, Theme.Px(7), 0) : new Padding(Theme.Px(7), 0, 0, 0), Padding = new Padding(0, 0, Theme.Px(2), 0)
+                };
+                tables[i] = new TableLayoutPanel { ColumnCount = 1, BackColor = Theme.Surface, Margin = new Padding(0) };
+                tables[i].ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+                Hosts[i].Controls.Add(tables[i]);
+                Theme.DarkScroll(Hosts[i]);
+                int col = i;
+                Hosts[i].Resize += (s, e) => UpdateMin(col);
+            }
+            marker = new Panel { BackColor = Theme.Primary, Visible = false, Height = Theme.Px(4) };
+            form.Controls.Add(marker);
+        }
+
+        /// <summary>Kachel anmelden. handle: Steuerelement, an dessen oberem Rand (zone Pixel) gezogen wird.</summary>
+        public void Add(string id, Control tile, Control handle, int zone)
+        {
+            tiles[id] = tile;
+            if (id != FillId) tile.SizeChanged += (s, e) => { for (int i = 0; i < 2; i++) if (cols[i].Contains(id)) UpdateMin(i); };
+            handle.MouseDown += (s, e) =>
+            {
+                if (Locked || e.Button != MouseButtons.Left || e.Y > zone) return;
+                dragId = id; dragStart = Cursor.Position; dragging = false;
+            };
+            handle.MouseMove += (s, e) =>
+            {
+                if (dragId == id && (e.Button & MouseButtons.Left) != 0)
+                {
+                    var p = Cursor.Position;
+                    if (!dragging && Math.Abs(p.X - dragStart.X) + Math.Abs(p.Y - dragStart.Y) > Theme.Px(8)) dragging = true;
+                    if (dragging) { handle.Cursor = Cursors.SizeAll; ShowMarker(p, id); }
+                }
+                else handle.Cursor = !Locked && e.Y <= zone ? Cursors.SizeAll : Cursors.Default;
+            };
+            handle.MouseLeave += (s, e) => { if (dragId == null) handle.Cursor = Cursors.Default; };
+            handle.MouseUp += (s, e) =>
+            {
+                if (dragId != id) return;
+                dragId = null;
+                handle.Cursor = Cursors.Default;
+                if (!dragging) return;
+                dragging = false;
+                HideMarker();
+                var p = Cursor.Position;
+                if (Target(p, id, out int col, out int index, out _)) Move(id, col, index);
+                else if (id == FillId && !form.Bounds.Contains(p)) DetachRequested?.Invoke(p);
+            };
+        }
+
+        // ---------------------------------------------------------------------
+        //  Reihenfolge speichern und laden:  "paths,mode,opt|cmd,run,out"
+        // ---------------------------------------------------------------------
+        public string Serialize() => string.Join("|", cols.Select(c => string.Join(",", c)));
+
+        public void Load(string order)
+        {
+            if (!TryParse(order)) TryParse(DefaultOrder);
+            Apply();
+        }
+
+        private bool TryParse(string order)
+        {
+            var parts = (order ?? "").Split('|');
+            if (parts.Length != 2) return false;
+            var lists = parts.Select(p => p.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).ToList()).ToArray();
+            var all = lists.SelectMany(x => x).ToList();
+            if (all.Count != tiles.Count || all.Distinct().Count() != all.Count || all.Any(id => !tiles.ContainsKey(id))) return false;
+            for (int i = 0; i < 2; i++) { cols[i].Clear(); cols[i].AddRange(lists[i]); }
+            return true;
+        }
+
+        public void SetFloating(bool on)
+        {
+            if (Floating == on) return;
+            Floating = on;
+            Apply();
+        }
+
+        private List<string> Visible(int col, string except = null) =>
+            cols[col].Where(id => id != except && !(Floating && id == FillId)).ToList();
+
+        public void Apply()
+        {
+            form.SuspendLayout();
+            for (int i = 0; i < 2; i++)
+            {
+                var t = tables[i];
+                var ids = Visible(i);
+                bool fill = ids.Contains(FillId);
+                t.SuspendLayout();
+                t.Controls.Clear();
+                t.RowStyles.Clear();
+                t.RowCount = Math.Max(1, ids.Count);
+                for (int r = 0; r < ids.Count; r++)
+                {
+                    t.RowStyles.Add(ids[r] == FillId ? new RowStyle(SizeType.Percent, 100) : new RowStyle(SizeType.AutoSize));
+                    t.Controls.Add(tiles[ids[r]], 0, r);
+                }
+                if (fill) { t.AutoSize = false; t.Dock = DockStyle.Fill; }
+                else { t.Dock = DockStyle.Top; t.AutoSizeMode = AutoSizeMode.GrowAndShrink; t.AutoSize = true; }
+                t.ResumeLayout(true);
+                UpdateMin(i);
+            }
+            form.ResumeLayout(true);
+        }
+
+        /// <summary>Spalte mit der Ausgabe: rollen, sobald die Ausgabe sonst zu klein würde.</summary>
+        private void UpdateMin(int col)
+        {
+            if (updating) return;
+            updating = true;
+            try
+            {
+                var ids = Visible(col);
+                var want = Size.Empty;
+                if (ids.Contains(FillId))
+                {
+                    int others = ids.Where(id => id != FillId).Sum(id => tiles[id].Height + tiles[id].Margin.Vertical);
+                    int need = others + Theme.Px(230);
+                    if (need > Hosts[col].ClientSize.Height) want = new Size(0, need);
+                }
+                if (Hosts[col].AutoScrollMinSize != want) Hosts[col].AutoScrollMinSize = want;
+            }
+            finally { updating = false; }
+        }
+
+        // ---------------------------------------------------------------------
+        //  Ziehen und Ablegen
+        // ---------------------------------------------------------------------
+        private bool Target(Point screen, string id, out int col, out int index, out Rectangle mark)
+        {
+            col = index = 0; mark = Rectangle.Empty;
+            for (int i = 0; i < 2; i++)
+            {
+                var hr = Hosts[i].RectangleToScreen(Hosts[i].ClientRectangle);
+                if (!hr.Contains(screen)) continue;
+                var ids = Visible(i, id);
+                int idx = 0, y = hr.Top + Theme.Px(2);
+                foreach (string other in ids)
+                {
+                    var r = tiles[other].RectangleToScreen(tiles[other].ClientRectangle);
+                    if (screen.Y > r.Top + r.Height / 2) { idx++; y = r.Bottom + Theme.Px(4); }
+                    else { if (idx == 0) y = r.Top - Theme.Px(6); break; }
+                }
+                y = Math.Max(hr.Top, Math.Min(hr.Bottom - Theme.Px(4), y));
+                col = i; index = idx;
+                mark = new Rectangle(hr.Left + Theme.Px(4), y, hr.Width - Theme.Px(12), Theme.Px(4));
+                return true;
+            }
+            return false;
+        }
+
+        public bool CanDrop(Point screen) => !Locked && Target(screen, FillId, out _, out _, out _);
+
+        public void ShowMarker(Point screen, string id)
+        {
+            if (Locked || !Target(screen, id, out _, out _, out Rectangle r)) { HideMarker(); return; }
+            marker.Bounds = form.RectangleToClient(r);
+            marker.Visible = true;
+            marker.BringToFront();
+        }
+
+        public void HideMarker() => marker.Visible = false;
+
+        /// <summary>Kachel an die Stelle unter dem Mauszeiger setzen (für das abgekoppelte Fenster).</summary>
+        public bool MoveTo(string id, Point screen)
+        {
+            if (!Target(screen, id, out int col, out int index, out _)) return false;
+            Place(id, col, index);
+            return true;
+        }
+
+        private void Move(string id, int col, int index)
+        {
+            string before = Serialize();
+            Place(id, col, index);
+            if (Serialize() == before) return;
+            Apply();
+            Changed?.Invoke();
+        }
+
+        private void Place(string id, int col, int index)
+        {
+            var visible = Visible(col, id);
+            foreach (var c in cols) c.Remove(id);
+            if (index >= visible.Count) cols[col].Add(id);
+            else cols[col].Insert(cols[col].IndexOf(visible[index]), id);
+        }
+
+        public void Reset()
+        {
+            TryParse(DefaultOrder);
+            Apply();
+            Changed?.Invoke();
+        }
+    }
+
+    // =========================================================================
+    //  Abgekoppelte Ausgabe als eigenes Fenster
+    // =========================================================================
+    internal sealed class OutputWindow : Form
+    {
+        public readonly Panel Body, Bar;
+        public readonly FlatButton DockButton;
+
+        public OutputWindow(string title)
+        {
+            Text = title;
+            Font = Theme.Regular(9.75f);
+            BackColor = Theme.Card;
+            StartPosition = FormStartPosition.Manual;
+            MinimumSize = new Size(Theme.Px(420), Theme.Px(260));
+            Size = new Size(Theme.Px(760), Theme.Px(520));
+            ShowInTaskbar = true;
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            Body = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Card, Padding = new Padding(Theme.Px(12), 0, Theme.Px(12), Theme.Px(12)) };
+            Bar = new Panel { Dock = DockStyle.Top, Height = Theme.Px(50), BackColor = Theme.Card };
+            DockButton = new FlatButton("Andocken", ButtonKind.Secondary, 104, 30) { Location = new Point(Theme.Px(12), Theme.Px(10)) };
+            Bar.Controls.Add(DockButton);
+            Controls.Add(Body);
+            Controls.Add(Bar);
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            Theme.TintTitleBar(Handle);
+        }
+    }
+}
