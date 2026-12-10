@@ -1422,6 +1422,10 @@
   "Auch für Dateien, die gerade benutzt werden – lokale Quelle, nur als Administrator.": "Also for files that are in use – local source, administrator only.",
   "Abgleichen: beide Ordner in beide Richtungen auf denselben Stand bringen. Die neuere Datei gewinnt.": "Two-way sync: bring both folders to the same state in both directions. The newer file wins.",
   "Vorschau der Änderungen (Umschalt+F6): Liste, was neu ist, sich ändert oder gelöscht würde. Verändert nichts.": "Preview of changes (Shift+F6): lists what is new, changed or would be deleted. Changes nothing.",
-  "Vorschau  (Umschalt+F6)": "Preview  (Shift+F6)"
+  "Vorschau  (Umschalt+F6)": "Preview  (Shift+F6)",
+  "Ordner wird im Ziel gelöscht": "folder will be deleted in destination",
+  "wird im Ziel gelöscht": "will be deleted in destination",
+  "{0} Dateien werden im Ziel gelöscht ({1})": "{0} files will be deleted in the destination ({1})",
+  "{0} Datei wird im Ziel gelöscht ({1})": "{0} file will be deleted in the destination ({1})"
  }
 }

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
@@ -102,7 +102,7 @@ namespace RobocopyUI
         private string ActionText(ChangeItem i)
         {
             if (!twoWay)
-                return i.Kind == ChangeKind.New ? "neu" : i.Kind == ChangeKind.Changed ? "geändert" : i.IsDir ? "Ordner wird gelöscht" : "wird gelöscht";
+                return i.Kind == ChangeKind.New ? "neu" : i.Kind == ChangeKind.Changed ? "geändert" : i.IsDir ? "Ordner wird im Ziel gelöscht" : "wird im Ziel gelöscht";
             if (i.Kind == ChangeKind.Delete) return i.Back ? "in der Quelle löschen" : "im Ziel löschen";
             string what = i.Kind == ChangeKind.New ? "neu" : "geändert";
             return i.Back ? "← " + L.T(what) + " " + L.T("in die Quelle") : "→ " + L.T(what) + " " + L.T("ins Ziel");
@@ -135,7 +135,7 @@ namespace RobocopyUI
             }
             int del = active.Count(i => i.Kind == ChangeKind.Delete);
             sum.Text = L.T(Part(ChangeKind.New, "neue Datei", "neue Dateien") + "  ·  " + Part(ChangeKind.Changed, "geänderte Datei", "geänderte Dateien") + "  ·  " +
-                           Part(ChangeKind.Delete, "Datei wird gelöscht", "Dateien werden gelöscht")) +
+                           (twoWay ? Part(ChangeKind.Delete, "Datei wird gelöscht", "Dateien werden gelöscht") : Part(ChangeKind.Delete, "Datei wird im Ziel gelöscht", "Dateien werden im Ziel gelöscht"))) +
                        (off.Count > 0 ? "  ·  " + L.T($"{off.Count:N0} Ordner abgewählt") : "");
             sum.ForeColor = del > 0 ? Theme.Error : Theme.Heading;
             start.Enabled = active.Count > 0;
