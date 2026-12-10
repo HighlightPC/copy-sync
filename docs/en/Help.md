@@ -519,7 +519,7 @@ Without `/start` the profile is only loaded. The argument names are German and a
 
 The numbers of robocopy itself are explained under **Help › Robocopy exit codes**.
 
-**Setup without a window:** `HPC-CopySync-Setup-2.0.0.exe /still` installs for all users. Further arguments: `/ich` (only for me), `/ordner:"…"` (folder), `/desktop-`, `/kontext-`.
+**Setup without a window:** `HPC-CopySync-Setup-2.0.1.exe /still` installs for all users. Further arguments: `/ich` (only for me), `/ordner:"…"` (folder), `/desktop-`, `/kontext-`.
 
 <a id="portabel"></a>
 ## Portable version

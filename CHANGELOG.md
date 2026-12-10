@@ -3,6 +3,11 @@
 All notable changes to HPC Copy&Sync. The newest version comes first.
 The German release notes with all details ship with every release (`Neu-in-x.y.z.txt`).
 
+## 2.0.1
+
+### Changed
+- Help: pictures retaken in German and English (Tools menu, paths, queue, confirmation, error list, report).
+
 ## 2.0.0
 
 ### Changed
