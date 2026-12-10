@@ -25,11 +25,72 @@ namespace RobocopyUI
         private bool filling;
         private const string RootKey = "";
 
-        public PreviewDialog(Settings s, List<ChangeItem> items, string note)
+        // Per Rechtsklick ausgeschlossen – gilt dauerhaft (landet im Filter des Hauptfensters)
+        private readonly HashSet<string> exFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // relative Dateipfade
+        private readonly HashSet<string> exTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // Endungen mit Punkt
+        private readonly HashSet<string> exDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);    // relative Ordnerpfade
+        private readonly Settings settings;
+        private readonly string srcRoot, dstRoot;
+
+        /// <summary>Neue Einträge für „Dateien ausschließen“ (genaue Pfade in Quelle und Ziel bzw. *.endung).</summary>
+        public List<string> FilterFiles()
+        {
+            var r = new List<string>();
+            foreach (var f in exFiles) { r.Add(Robo.JoinRel(srcRoot, f)); r.Add(Robo.JoinRel(dstRoot, f)); }
+            r.AddRange(exTypes.Select(t => "*" + t));
+            return r;
+        }
+
+        /// <summary>Neue Einträge für „Ordner ausschließen“ (genaue Pfade in Quelle und Ziel).</summary>
+        public List<string> FilterDirs(bool withUnchecked = false)
+        {
+            var r = new List<string>();
+            foreach (var d in exDirs.Concat(withUnchecked ? off.Where(d => d != RootKey && !exDirs.Contains(d)) : Enumerable.Empty<string>()))
+            { r.Add(Robo.JoinRel(srcRoot, d)); r.Add(Robo.JoinRel(dstRoot, d)); }
+            return r;
+        }
+
+        public static string AppendList(string list, IEnumerable<string> add)
+        {
+            foreach (var a in add)
+            {
+                if ((";" + (list ?? "") + ";").Replace(" ", "").IndexOf(";" + a.Replace(" ", "") + ";", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                list = string.IsNullOrWhiteSpace(list) ? a : list.TrimEnd(';', ' ') + "; " + a;
+            }
+            return list ?? "";
+        }
+
+        /// <summary>Einstellungen so, wie die Vorschau sie zeigt: mit Ausschlüssen, auf Wunsch auch mit den abgewählten Ordnern.</summary>
+        public Settings BuildSettings(bool withUnchecked)
+        {
+            var x = settings.Clone();
+            x.ExcludeFiles = AppendList(x.ExcludeFiles, FilterFiles());
+            x.ExcludeDirs = AppendList(x.ExcludeDirs, FilterDirs(withUnchecked));
+            return x;
+        }
+
+        private bool Excluded(ChangeItem i)
+        {
+            if (exFiles.Contains(i.Rel)) return true;
+            if (!i.IsDir && exTypes.Count > 0 && exTypes.Contains(System.IO.Path.GetExtension(i.Rel))) return true;
+            foreach (var d in exDirs)
+                if (i.Rel.Length > d.Length && i.Rel[d.Length] == Robo.Sep && i.Rel.StartsWith(d, StringComparison.OrdinalIgnoreCase) || string.Equals(i.Rel, d, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+
+        private static string DirOf(ChangeItem i)
+        {
+            if (i.IsDir) return i.Rel;
+            int p = i.Rel.LastIndexOf(Robo.Sep);
+            return p > 0 ? i.Rel.Substring(0, p) : "";
+        }
+
+        public PreviewDialog(Settings s, List<ChangeItem> items, string note, Func<Settings, bool> saveProfile = null, Func<Settings, bool> addQueue = null)
             : base("Vorschau der Änderungen", $"„{Robo.ModeName(s.Mode)}“ von {Robo.NormalizePath(s.Source)} nach {Robo.NormalizePath(s.Destination)} – noch wurde nichts verändert. " +
-                   "Ordner ohne Haken bleiben in diesem Lauf unberührt.", 980)
+                   "Ordner ohne Haken bleiben in diesem Lauf unberührt. Rechtsklick auf eine Datei: dauerhaft ausschließen.", 980)
         {
             twoWay = s.TwoWay;
+            settings = s; srcRoot = Robo.NormalizePath(s.Source); dstRoot = Robo.NormalizePath(s.Destination);
             all = items.OrderBy(i => i.Rel, StringComparer.OrdinalIgnoreCase).ToList();
 
             seg = new Segmented(9.25f, "Alle", "Neu", "Geändert", "Wird gelöscht");
@@ -41,6 +102,8 @@ namespace RobocopyUI
             dirs.CheckBoxes = true;
             list = NewList(("Aktion", 150), ("Datei", 362), ("Größe", 86));
             list.VirtualMode = true;
+            list.MultiSelect = true;
+            BuildMenu();
             list.Columns[2].TextAlign = HorizontalAlignment.Right;
             var host = new Panel { BackColor = Theme.BorderStrong, Padding = new Padding(1) };
             host.SetBounds(Pad, Y, W - 2 * Pad, Px(330));
@@ -69,6 +132,18 @@ namespace RobocopyUI
                 SkippedDirs.AddRange(off.Where(d => d != RootKey));
                 DialogResult = DialogResult.OK;
             };
+            if (addQueue != null)
+            {
+                var bq = AddButton("In Warteschlange …", ButtonKind.Secondary, 150);
+                bq.Click += (o, e) => addQueue(BuildSettings(true));
+                tip.SetToolTip(bq, "Speichert diesen Auftrag mit allen Ausschlüssen als Profil und hängt ihn an die Warteschlange an.");
+            }
+            if (saveProfile != null)
+            {
+                var bp = AddButton("Als Profil speichern …", ButtonKind.Secondary, 170);
+                bp.Click += (o, e) => saveProfile(BuildSettings(true));
+                tip.SetToolTip(bp, "Speichert diesen Auftrag mit allen Ausschlüssen und abgewählten Ordnern als Profil.");
+            }
             CancelButton = close;
             Finish();
 
@@ -99,6 +174,38 @@ namespace RobocopyUI
             Refill();
         }
 
+        private readonly ToolTip tip = new ToolTip();
+
+        private void BuildMenu()
+        {
+            var menu = new ContextMenuStrip();
+            var miFile = new ToolStripMenuItem(L.T("Diese Datei ausschließen"));
+            var miType = new ToolStripMenuItem(L.T("Alle Dateien dieses Typs ausschließen"));
+            var miDir = new ToolStripMenuItem(L.T("Diesen Ordner ausschließen"));
+            var miUndo = new ToolStripMenuItem(L.T("Ausschlüsse zurücknehmen"));
+            menu.Items.AddRange(new ToolStripItem[] { miFile, miType, miDir, new ToolStripSeparator(), miUndo });
+            List<ChangeItem> Sel() => list.SelectedIndices.Cast<int>().Where(x => x >= 0 && x < shown.Count).Select(x => shown[x]).ToList();
+            menu.Opening += (o, e) =>
+            {
+                var sel = Sel();
+                var files = sel.Where(i => !i.IsDir).ToList();
+                var types = files.Select(i => System.IO.Path.GetExtension(i.Rel)).Where(x => x.Length > 1).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                var ds = sel.Select(DirOf).Where(d => d.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                miFile.Enabled = files.Count > 0;
+                miFile.Text = files.Count > 1 ? L.T($"{files.Count:N0} Dateien ausschließen") : L.T("Diese Datei ausschließen");
+                miType.Enabled = types.Count > 0;
+                miType.Text = types.Count == 1 ? L.T("Alle Dateien dieses Typs ausschließen") + "  (*" + types[0] + ")" : L.T("Alle Dateien dieser Typen ausschließen");
+                miDir.Enabled = ds.Count > 0;
+                miDir.Text = ds.Count == 1 ? L.T("Diesen Ordner ausschließen") + "  (" + ds[0] + ")" : L.T("Diese Ordner ausschließen");
+                miUndo.Enabled = exFiles.Count + exTypes.Count + exDirs.Count > 0;
+            };
+            miFile.Click += (o, e) => { foreach (var i in Sel().Where(i => !i.IsDir)) exFiles.Add(i.Rel); Refill(); };
+            miType.Click += (o, e) => { foreach (var i in Sel().Where(i => !i.IsDir)) { string x = System.IO.Path.GetExtension(i.Rel); if (x.Length > 1) exTypes.Add(x); } Refill(); };
+            miDir.Click += (o, e) => { foreach (var d in Sel().Select(DirOf).Where(d => d.Length > 0)) exDirs.Add(d); Refill(); };
+            miUndo.Click += (o, e) => { exFiles.Clear(); exTypes.Clear(); exDirs.Clear(); Refill(); };
+            list.ContextMenuStrip = menu;
+        }
+
         private string ActionText(ChangeItem i)
         {
             if (!twoWay)
@@ -121,7 +228,9 @@ namespace RobocopyUI
         private void Refill()
         {
             string only = dirs.SelectedItems.Count > 0 ? (string)dirs.SelectedItems[0].Tag : null;
-            var active = all.Where(i => !off.Contains(i.TopDir)).ToList();
+            var active = all.Where(i => !off.Contains(i.TopDir) && !Excluded(i)).ToList();
+            int exCount = all.Count(i => !i.IsDir && Excluded(i));
+            list.SelectedIndices.Clear();
             int kind = seg.Selected - 1;
             shown = active.Where(i => (kind < 0 || (int)i.Kind == kind) && (only == null || string.Equals(i.TopDir, only, StringComparison.OrdinalIgnoreCase))).ToList();
             list.VirtualListSize = 0;
@@ -136,7 +245,8 @@ namespace RobocopyUI
             int del = active.Count(i => i.Kind == ChangeKind.Delete);
             sum.Text = L.T(Part(ChangeKind.New, "neue Datei", "neue Dateien") + "  ·  " + Part(ChangeKind.Changed, "geänderte Datei", "geänderte Dateien") + "  ·  " +
                            (twoWay ? Part(ChangeKind.Delete, "Datei wird gelöscht", "Dateien werden gelöscht") : Part(ChangeKind.Delete, "Datei wird im Ziel gelöscht", "Dateien werden im Ziel gelöscht"))) +
-                       (off.Count > 0 ? "  ·  " + L.T($"{off.Count:N0} Ordner abgewählt") : "");
+                       (off.Count > 0 ? "  ·  " + L.T($"{off.Count:N0} Ordner abgewählt") : "") +
+                       (exCount > 0 ? "  ·  " + L.T($"{exCount:N0} ausgeschlossen") : "");
             sum.ForeColor = del > 0 ? Theme.Error : Theme.Heading;
             start.Enabled = active.Count > 0;
         }

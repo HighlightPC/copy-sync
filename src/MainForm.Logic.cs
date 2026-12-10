@@ -1278,6 +1278,43 @@ namespace RobocopyUI
         // =====================================================================
         //  Kleine Aktionen und Dialoge
         // =====================================================================
+        /// <summary>Pfad unterhalb der Quelle → genaue Pfade in Quelle und Ziel; sonst nur der Name (gilt dann in allen Ordnern).</summary>
+        private IEnumerable<string> ExcludeEntries(string full)
+        {
+            string src = Robo.NormalizePath(tbSource.Text).TrimEnd('\\', Robo.Sep), dst = Robo.NormalizePath(tbDest.Text);
+            if (src.Length > 0 && full.Length > src.Length + 1 && full.StartsWith(src, StringComparison.OrdinalIgnoreCase) && (full[src.Length] == Robo.Sep || full[src.Length] == '\\'))
+            {
+                string rel = full.Substring(src.Length + 1);
+                yield return Robo.JoinRel(src, rel);
+                if (dst.Length > 0) yield return Robo.JoinRel(dst, rel);
+            }
+            else yield return Path.GetFileName(full.TrimEnd('\\', Robo.Sep));
+        }
+
+        private void PickFilterFiles(bool exclude)
+        {
+            string src = Robo.NormalizePath(tbSource.Text);
+            using var dlg = new OpenFileDialog
+            {
+                Title = exclude ? "Dateien ausschließen" : "Nur diese Dateien kopieren", Multiselect = true, CheckFileExists = true,
+                Filter = "Alle Dateien (*.*)|*.*", InitialDirectory = src.Length > 0 && Directory.Exists(src) ? src : ""
+            };
+            if (dlg.ShowDialog(this) != DialogResult.OK || dlg.FileNames.Length == 0) return;
+            if (exclude) tbExclFiles.Text = PreviewDialog.AppendList(tbExclFiles.Text, dlg.FileNames.SelectMany(ExcludeEntries));
+            else
+            {
+                string cur = tbFilter.Text.Trim();
+                tbFilter.Text = PreviewDialog.AppendList(cur == "*.*" || cur == "*" ? "" : cur, dlg.FileNames.Select(Path.GetFileName));
+            }
+        }
+
+        private void PickExcludeDir()
+        {
+            string src = Robo.NormalizePath(tbSource.Text);
+            string p = FolderPicker.Pick(this, "Ordner ausschließen", src.Length > 0 && Directory.Exists(src) ? src : "");
+            if (!string.IsNullOrEmpty(p)) tbExclDirs.Text = PreviewDialog.AppendList(tbExclDirs.Text, ExcludeEntries(p));
+        }
+
         private void BrowseFolder(TextBox tb, string title)
         {
             string cur = Robo.NormalizePath(tb.Text);

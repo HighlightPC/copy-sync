@@ -133,6 +133,10 @@ Im Fenster fragt das Programm dann nach. Eine geplante Aufgabe oder ein Lauf üb
 
 Die Schaltfläche **Vorschau** neben „Testlauf“ (oder **Ausführen › Vorschau der Änderungen**, Umschalt+F6) zeigt als Liste, was passieren würde: *Neu*, *Geändert*, *Wird gelöscht*. Links stehen die Ordner der obersten Ebene – nehmen Sie den Haken weg, bleibt dieser Ordner bei diesem Lauf außen vor. **Jetzt starten** führt genau das Angezeigte aus.
 
+- **Einzelne Dateien ausschließen:** Rechtsklick auf eine Datei (oder mehrere markierte) – *Diese Datei ausschließen*, *Alle Dateien dieses Typs ausschließen* oder *Diesen Ordner ausschließen*. Diese Ausschlüsse gelten dauerhaft: Sie stehen danach unter **Optionen › Filter** und werden mit dem Profil gespeichert.
+- **Als Profil speichern …** legt den Auftrag so ab, wie die Vorschau ihn zeigt – mit Ausschlüssen und abgewählten Ordnern.
+- **In Warteschlange …** speichert ihn als Profil und hängt ihn an die Warteschlange an.
+
 ### Abgleichen – in beide Richtungen
 
 Der Modus **Abgleichen** ist für zwei Ordner gedacht, an denen auf beiden Seiten gearbeitet wird (z. B. PC und USB-Festplatte, PC und NAS):
@@ -213,6 +217,8 @@ Hier legen Sie fest, **welche** Dateien kopiert werden.
 - **Dateien ausschließen** – z. B. `*.tmp; Thumbs.db`.
 - **Ordner ausschließen** – z. B. `Temp`.
 - **Dateialter** und **Dateigröße** – nur neuere, ältere, kleinere oder größere Dateien. `0` bedeutet: aus.
+
+Mit **Auswählen …** klicken Sie Dateien oder Ordner an, statt Namen zu tippen. Liegt die Auswahl in der Quelle, wird genau diese eine Datei bzw. dieser eine Ordner ausgeschlossen. Ein bloßer Name wie `Thumbs.db` gilt dagegen in allen Unterordnern.
 
 Mehrere Einträge trennen Sie mit einem Semikolon (`;`). Das Sternchen `*` steht für beliebige Zeichen.
 

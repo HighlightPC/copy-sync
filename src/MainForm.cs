@@ -482,10 +482,17 @@ namespace RobocopyUI
             numMinAge = NewNum(0, 36500, 0);
             numMaxSize = NewNum(0, 10_000_000, 0);
             numMinSize = NewNum(0, 10_000_000, 0);
-            var p3 = NewGrid(2, 1);
-            AddRow(p3, NewLabel("Nur diese Dateien"), new FieldBox(tbFilter));
-            AddRow(p3, NewLabel("Dateien ausschließen"), new FieldBox(tbExclFiles));
-            AddRow(p3, NewLabel("Ordner ausschließen"), new FieldBox(tbExclDirs));
+            var p3 = NewGrid(3, 1);
+            FlatButton Pick(string tipText, Action a)
+            {
+                var b = new FlatButton("Auswählen …", ButtonKind.Secondary, 104, 34);
+                b.Click += (o, e) => a();
+                tip.SetToolTip(b, tipText);
+                return b;
+            }
+            AddRow(p3, NewLabel("Nur diese Dateien"), new FieldBox(tbFilter), Pick("Dateien in der Quelle anklicken – nur sie werden kopiert.", () => PickFilterFiles(false)));
+            AddRow(p3, NewLabel("Dateien ausschließen"), new FieldBox(tbExclFiles), Pick("Dateien anklicken, die nicht kopiert werden sollen.", () => PickFilterFiles(true)));
+            AddRow(p3, NewLabel("Ordner ausschließen"), new FieldBox(tbExclDirs), Pick("Ordner wählen, der nicht kopiert werden soll.", PickExcludeDir));
             AddRow(p3, NewLabel("Dateialter"), NewFlow(NewLabel("nur jünger als"), numMaxAge, NewLabel("Tage    nur älter als"), numMinAge, NewLabel("Tage")));
             AddRow(p3, NewLabel("Dateigröße"), NewFlow(NewLabel("nur bis"), numMaxSize, NewLabel("MB    nur ab"), numMinSize, NewLabel("MB")));
             AddRow(p3, null, NewInfo("Mehrere Einträge mit Semikolon trennen, z. B.  *.tmp; ~$*; Thumbs.db  –  Platzhalter * und ? sind erlaubt. Ordner als Name (z. B. Temp) oder kompletter Pfad. Alter und Größe: 0 = aus."));

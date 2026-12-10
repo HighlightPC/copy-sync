@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
@@ -305,15 +305,23 @@ namespace RobocopyUI
             if (items.Count == 0) { Msg("Es gibt nichts zu tun – Quelle und Ziel sind bereits auf dem gleichen Stand.", MessageBoxIcon.Information, heading: "Vorschau"); return; }
 
             List<string> skipDirs;
-            using (var dlg = new PreviewDialog(s, items, note))
+            Settings run;
+            using (var dlg = new PreviewDialog(s, items, note, SavePreviewProfile, AddPreviewToQueue))
             {
-                if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                var res = dlg.ShowDialog(this);
+                // Per Rechtsklick ausgeschlossene Dateien und Ordner bleiben im Filter stehen – auch ohne Start
+                List<string> xf = dlg.FilterFiles(), xd = dlg.FilterDirs();
+                if (xf.Count + xd.Count > 0)
+                {
+                    tbExclFiles.Text = PreviewDialog.AppendList(tbExclFiles.Text, xf);
+                    tbExclDirs.Text = PreviewDialog.AppendList(tbExclDirs.Text, xd);
+                    SetStatus("Ausschlüsse aus der Vorschau stehen jetzt unter Optionen › Filter.", Theme.Success);
+                }
+                if (res != DialogResult.OK) return;
                 skipDirs = dlg.SkippedDirs;
+                s = dlg.BuildSettings(false);
+                run = dlg.BuildSettings(true);
             }
-            var run = s.Clone();
-            foreach (var d in skipDirs)
-                foreach (var full in new[] { Robo.JoinRel(src, d), Robo.JoinRel(dst, d) })
-                    run.ExcludeDirs = string.IsNullOrWhiteSpace(run.ExcludeDirs) ? full : run.ExcludeDirs.TrimEnd(';', ' ') + "; " + full;
             SaveLast(s);
             BeginRunSet();
             if (skipDirs.Count > 0) Log($">>> Vorschau: für diesen Lauf abgewählte Ordner: {string.Join(", ", skipDirs)}");
@@ -323,6 +331,41 @@ namespace RobocopyUI
             finally { interactiveRun = false; }
             await AutoReport();
             AfterRun(run, false, o.Status, o.Color, o.Duration, false);
+        }
+
+        private bool SavePreviewProfile(Settings x)
+        {
+            Directory.CreateDirectory(ProfileDir);
+            using var dlg = new SaveFileDialog
+            {
+                Title = "Profil speichern", Filter = "Copy&Sync-Profil (*.json)|*.json|Alle Dateien (*.*)|*.*",
+                FileName = DefaultJobName(x) + ".json", InitialDirectory = ProfileDir
+            };
+            if (dlg.ShowDialog(ActiveForm ?? this) != DialogResult.OK) return false;
+            try { x.Save(dlg.FileName); SetStatus("Profil gespeichert: " + dlg.FileName, Theme.Success); return true; }
+            catch (Exception ex) { Msg("Profil konnte nicht gespeichert werden:\n" + ex.Message, MessageBoxIcon.Error); return false; }
+        }
+
+        private bool AddPreviewToQueue(Settings x)
+        {
+            Directory.CreateDirectory(ProfileDir);
+            using var dlg = new SaveFileDialog
+            {
+                Title = "Als Profil speichern und an die Warteschlange anhängen", Filter = "Copy&Sync-Profil (*.json)|*.json",
+                FileName = DefaultJobName(x) + ".json", InitialDirectory = ProfileDir
+            };
+            if (dlg.ShowDialog(ActiveForm ?? this) != DialogResult.OK) return false;
+            try
+            {
+                x.Save(dlg.FileName);
+                var q = QueueFile.Load(QueuePath);
+                if (!q.Profiles.Any(p => string.Equals(p, dlg.FileName, StringComparison.OrdinalIgnoreCase))) q.Profiles.Add(dlg.FileName);
+                q.Save(QueuePath);
+                SetStatus("An die Warteschlange angehängt: " + dlg.FileName, Theme.Success);
+                Msg("Der Auftrag steht jetzt in der Warteschlange.\n\nStarten über Ausführen › Warteschlange.", MessageBoxIcon.Information, heading: "Warteschlange");
+                return true;
+            }
+            catch (Exception ex) { Msg("Der Auftrag konnte nicht gespeichert werden:\n" + ex.Message, MessageBoxIcon.Error); return false; }
         }
 
         // =====================================================================

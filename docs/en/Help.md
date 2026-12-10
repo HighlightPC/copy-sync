@@ -133,6 +133,10 @@ In the window the program then asks you. A scheduled task or a command-line run 
 
 The **Preview** button next to “Test run” (or **Run › Preview of changes**, Shift+F6) lists what would happen: *New*, *Changed*, *Will be deleted*. On the left you see the top-level folders – untick one and it is left out of this run. **Start now** carries out exactly what is shown.
 
+- **Exclude single files:** right-click a file (or several selected ones) – *Exclude this file*, *Exclude all files of this type* or *Exclude this folder*. These exclusions are permanent: afterwards they appear under **Options › Filter** and are saved with the profile.
+- **Save as profile …** stores the job as the preview shows it – with exclusions and unticked folders.
+- **Add to queue …** saves it as a profile and appends it to the queue.
+
 ### Two-way sync
 
 The **Two-way sync** mode is meant for two folders that are worked on at both ends (e.g. PC and USB disk, PC and NAS):
@@ -213,6 +217,8 @@ Here you decide **which** files are copied.
 - **Exclude files** – e.g. `*.tmp; Thumbs.db`.
 - **Exclude folders** – e.g. `Temp`.
 - **File age** and **File size** – only newer, older, smaller or larger files. `0` means: off.
+
+With **Select …** you pick files or folders instead of typing names. If the selection lies inside the source, exactly that file or folder is excluded. A plain name such as `Thumbs.db` applies in all subfolders.
 
 Separate several entries with a semicolon (`;`). The asterisk `*` stands for any characters.
 
