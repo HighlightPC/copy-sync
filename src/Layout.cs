@@ -89,7 +89,7 @@ namespace RobocopyUI
             if (id != FillId) tile.SizeChanged += (s, e) => { for (int i = 0; i < 2; i++) if (cols[i].Contains(id)) UpdateMin(i); };
             handle.MouseDown += (s, e) =>
             {
-                if (Locked || e.Button != MouseButtons.Left || e.Y > zone) return;
+                if (Locked || e.Button != MouseButtons.Left || e.Y > zone || sizeId != null) return;
                 dragId = id; dragStart = Cursor.Position; dragging = false;
             };
             handle.MouseMove += (s, e) =>
@@ -100,7 +100,7 @@ namespace RobocopyUI
                     if (!dragging && Math.Abs(p.X - dragStart.X) + Math.Abs(p.Y - dragStart.Y) > Theme.Px(8)) dragging = true;
                     if (dragging) { handle.Cursor = Cursors.SizeAll; ShowMarker(p, id); }
                 }
-                else handle.Cursor = !Locked && e.Y <= zone ? Cursors.SizeAll : Cursors.Default;
+                else if (sizeId == null) handle.Cursor = !Locked && e.Y <= zone ? Cursors.SizeAll : Cursors.Default;
             };
             handle.MouseLeave += (s, e) => { if (dragId == null) handle.Cursor = Cursors.Default; };
             handle.MouseUp += (s, e) =>
@@ -116,6 +116,100 @@ namespace RobocopyUI
                 else if (id == FillId && !form.Bounds.Contains(p)) DetachRequested?.Invoke(p);
             };
         }
+
+        // ---------------------------------------------------------------------
+        //  Größe ziehen: Unterkante = Höhe der Kachel, seitlicher Rand zur Nachbarspalte = Breite der Spalte,
+        //  Ecke = beides. Doppelklick auf die Unterkante stellt die automatische Höhe wieder her.
+        // ---------------------------------------------------------------------
+        private sealed class Sizer { public Control Surface; public Func<int> Get; public Action<int> Set; public Action Reset; }
+        private readonly Dictionary<string, Sizer> sizers = new Dictionary<string, Sizer>();
+        private string sizeId;
+        private bool sizeV, sizeH;
+        private int sizeStartY, sizeStartH;
+        /// <summary>Am seitlichen Rand wird gezogen: Bildschirm-X der Maus.</summary>
+        public event Action<int> SplitDrag;
+        public event Action SplitDragEnd;
+        /// <summary>Die Höhe einer Kachel wurde gezogen oder zurückgesetzt (zum Speichern).</summary>
+        public event Action<string> HeightChanged;
+
+        private int ColumnOf(string id) => cols[0].Contains(id) ? 0 : 1;
+        private static int Edge => Theme.Px(9);
+
+        /// <summary>Welche Kanten liegen unter dem Punkt (in Koordinaten der Kachel)?</summary>
+        public void HitEdges(string id, Point p, out bool bottom, out bool side)
+        {
+            bottom = side = false;
+            if (Locked || !sizers.TryGetValue(id, out var z)) return;
+            var s = z.Surface;
+            bottom = id != FillId && p.Y >= s.Height - Edge;
+            bool inner = ColumnOf(id) == 0 ? p.X >= s.Width - Edge : p.X <= Edge;
+            // oben rechts sitzen ⠿ und ✕, oben wird verschoben: die Seitenkante beginnt darunter
+            side = inner && (p.Y > Theme.Px(44) || bottom);
+        }
+
+        /// <summary>Kachel in der Größe ziehbar machen. get/set: Höhe in Pixeln; reset: wieder automatisch.</summary>
+        public void EnableResize(string id, Control surface, Func<int> get, Action<int> set, Action reset)
+        {
+            sizers[id] = new Sizer { Surface = surface, Get = get, Set = set, Reset = reset };
+            surface.MouseDown += (s, e) =>
+            {
+                if (e.Button != MouseButtons.Left) return;
+                HitEdges(id, e.Location, out bool b, out bool side);
+                if (!b && !side) return;
+                BeginSize(id, b, side, Cursor.Position);
+            };
+            surface.MouseMove += (s, e) =>
+            {
+                if (sizeId == id) { DragSize(Cursor.Position); surface.Cursor = SizeCursor(id, sizeV, sizeH); return; }
+                if (dragId != null) return;
+                HitEdges(id, e.Location, out bool b, out bool side);
+                if (b || side) surface.Cursor = SizeCursor(id, b, side);
+            };
+            surface.MouseUp += (s, e) => { if (sizeId == id) EndSize(); };
+            surface.MouseDoubleClick += (s, e) =>
+            {
+                HitEdges(id, e.Location, out bool b, out _);
+                if (b) ResetHeight(id);
+            };
+        }
+
+        private Cursor SizeCursor(string id, bool b, bool side) =>
+            b && side ? (ColumnOf(id) == 0 ? Cursors.SizeNWSE : Cursors.SizeNESW) : b ? Cursors.SizeNS : Cursors.SizeWE;
+
+        // Die drei Schritte sind öffentlich, damit sie sich ohne Maus prüfen lassen.
+        public void BeginSize(string id, bool vertical, bool horizontal, Point screen)
+        {
+            if (Locked || !sizers.TryGetValue(id, out var z)) return;
+            dragId = null; dragging = false;          // nicht gleichzeitig verschieben
+            sizeId = id; sizeV = vertical && id != FillId; sizeH = horizontal;
+            sizeStartY = screen.Y; sizeStartH = z.Get();
+        }
+
+        public void DragSize(Point screen)
+        {
+            if (sizeId == null) return;
+            if (sizeV) sizers[sizeId].Set(Math.Max(Theme.Px(40), sizeStartH + screen.Y - sizeStartY));
+            if (sizeH) SplitDrag?.Invoke(screen.X);
+        }
+
+        public void EndSize()
+        {
+            if (sizeId == null) return;
+            string id = sizeId; bool v = sizeV, h = sizeH;
+            sizeId = null;
+            if (v) HeightChanged?.Invoke(id);
+            if (h) SplitDragEnd?.Invoke();
+        }
+
+        public void ResetHeight(string id)
+        {
+            if (Locked || !sizers.TryGetValue(id, out var z) || z.Reset == null) return;
+            z.Reset();
+            HeightChanged?.Invoke(id);
+        }
+
+        /// <summary>Alle Kacheln zurück auf ihre automatische Höhe.</summary>
+        public void ResetHeights() { foreach (var z in sizers.Values) z.Reset?.Invoke(); }
 
         // ---------------------------------------------------------------------
         //  Reihenfolge speichern und laden:  "paths,mode,opt|cmd,run,out"

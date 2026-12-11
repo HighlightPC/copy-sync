@@ -18,12 +18,15 @@ namespace RobocopyUI
         private static readonly int[] WatchMinutes = { 0, 5, 15, 30, 60 };
         private static readonly int[] ReportLimits = { 100, 500, 1000, 5000 };
         private static readonly string[] MinimizeKeys = { "Taskbar", "Tray" }, CloseKeys = { "Exit", "Tray", "Ask" };
-        private static readonly int[] PlotSizes = { RunPanel.PlotSmall, RunPanel.PlotNormal, RunPanel.PlotLarge };
 
         private readonly AppPrefs prefs;
         private readonly List<L.Pack> packs = L.Packs();
         private readonly ToggleSwitch tConfirm, tWrap, tNet, tAdmin, tUpdate, tDark, tLock, tSlim, tDots, tSymbol, tSymColor, tSymMotion, tHeader;
-        private readonly HpcCombo cbView, cbWatch, cbLang, cbDesign, cbReportMax, cbMinimize, cbClose, cbPlot;
+        private readonly HpcCombo cbView, cbWatch, cbLang, cbDesign, cbReportMax, cbMinimize, cbClose;
+        /// <summary>Ein Baustein-Schalter wurde umgelegt – das Hauptfenster zeigt es sofort.</summary>
+        public event Action DashboardChanged;
+        public string HiddenTilesNow => string.Join(",", tTiles.Where(kv => !kv.Value.Checked).Select(kv => kv.Key));
+        public bool HeaderProgressNow => tHeader.Checked;
         private readonly Dictionary<string, ToggleSwitch> tTiles = new Dictionary<string, ToggleSwitch>();
         private readonly List<Panel> pages = new List<Panel>();
         private readonly List<NavItem> nav = new List<NavItem>();
@@ -93,13 +96,30 @@ namespace RobocopyUI
             tDots = Toggle("Hilfe-Punkte anzeigen", "Kleine „?“ an den Kacheln mit kurzen Erklärungen.", p.HelpDots);
             // ---- Dashboard ----
             Begin("Dashboard", "Bausteine, Fortschritt, Ausgabe");
-            Text("Kacheln an der Titelzeile verschieben, mit ✕ ausblenden, die Spalten am Rand dazwischen breiter oder schmaler ziehen. Die Fortschrittskachel wird an der Unterkante höher oder flacher gezogen.");
+            Text("Kacheln an der Titelzeile verschieben und mit ✕ ausblenden. Größe: an der Unterkante höher oder flacher ziehen, am Rand zur Nachbarspalte breiter oder schmaler, an der Ecke beides. Doppelklick auf die Unterkante: wieder automatische Höhe.");
             Section("Bausteine");
             var hidden = new HashSet<string>((p.HiddenTiles ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries));
-            foreach (var t in TileLayout.Hideable)
-                tTiles[t.id] = Toggle(t.name, t.desc, !hidden.Contains(t.id));
-            tHeader = Toggle("Fortschritt in der Kopfleiste", "Prozent, Tempokurve, Restzeit, Pause und Stopp im dunklen Kopf des Fensters.", p.HeaderProgress);
-            cbPlot = Combo("Höhe der Fortschrittskachel", Math.Max(0, Array.IndexOf(PlotSizes, ClosestPlot(p.ProgressPlot))), "Kompakt", "Normal", "Groß");
+            // zwei Spalten, damit das Fenster kurz bleibt; die Schalter wirken sofort im Hauptfenster
+            var pair = new List<(string id, string name, string desc, bool on)>();
+            foreach (var t in TileLayout.Hideable) pair.Add((t.id, t.name, t.desc, !hidden.Contains(t.id)));
+            pair.Add((null, "Fortschritt in der Kopfleiste", "Prozent, Kurve, Restzeit, Pause und Stopp im Kopf des Fensters", p.HeaderProgress));
+            int half = (cw - Px(16)) / 2;
+            for (int i = 0; i < pair.Count; i += 2)
+            {
+                int rowY = y, rowBottom = y;
+                for (int k = 0; k < 2 && i + k < pair.Count; k++)
+                {
+                    var it = pair[i + k];
+                    y = rowY;
+                    var sw = Toggle(it.name, it.desc, it.on);
+                    sw.MaxWidth = half;
+                    sw.Left = k * (half + Px(16));
+                    sw.CheckedChanged += (s, e) => DashboardChanged?.Invoke();
+                    if (it.id == null) tHeader = sw; else tTiles[it.id] = sw;
+                    rowBottom = Math.Max(rowBottom, sw.Bottom + Px(10));
+                }
+                y = rowBottom;
+            }
             Section("Anordnung");
             tLock = Toggle("Kacheln fixieren", "Nichts lässt sich versehentlich verschieben oder ausblenden.", p.LockLayout);
             var bReset = Link("Anordnung zurücksetzen");
@@ -222,7 +242,6 @@ namespace RobocopyUI
             pg.ResumeLayout();
         }
 
-        private static int ClosestPlot(int v) => PlotSizes.OrderBy(x => Math.Abs(x - v)).First();
 
         private void UpdateMailState()
         {
@@ -349,8 +368,6 @@ namespace RobocopyUI
             prefs.CloseAction = CloseKeys[Math.Max(0, cbClose.SelectedIndex)];
             prefs.HiddenTiles = string.Join(",", tTiles.Where(kv => !kv.Value.Checked).Select(kv => kv.Key));
             prefs.HeaderProgress = tHeader.Checked;
-            int plot = PlotSizes[Math.Max(0, cbPlot.SelectedIndex)];
-            if (plot != ClosestPlot(prefs.ProgressPlot)) prefs.ProgressPlot = plot;
         }
 
         // ---------------------------------------------------------------------

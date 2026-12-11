@@ -14,8 +14,6 @@ namespace RobocopyUI
     {
         private readonly Dictionary<string, ToolStripMenuItem> miTiles = new Dictionary<string, ToolStripMenuItem>();
         private ToolStripMenuItem miHeaderProgress;
-        private ToolStripMenuItem[] miPlot;
-        private static readonly int[] PlotChoices = { RunPanel.PlotSmall, RunPanel.PlotNormal, RunPanel.PlotLarge };
 
         private void BuildViewMenu(ToolStripMenuItem mView)
         {
@@ -30,15 +28,6 @@ namespace RobocopyUI
             }
             mTiles.DropDownItems.Add(new ToolStripSeparator());
             miHeaderProgress = AddMenu(mTiles.DropDownItems, "Fortschritt in der &Kopfleiste", ToggleHeaderProgress);
-            var mPlot = new ToolStripMenuItem(L.T("&Höhe der Fortschrittskachel"));
-            mView.DropDownItems.Add(mPlot);
-            string[] names = { "&Kompakt", "&Normal", "&Groß" };
-            miPlot = new ToolStripMenuItem[3];
-            for (int i = 0; i < 3; i++)
-            {
-                int v = PlotChoices[i];
-                miPlot[i] = AddMenu(mPlot.DropDownItems, names[i], () => SetPlot(v));
-            }
             AddMenu(mView.DropDownItems, "Anordnung &zurücksetzen", ResetDashboard);
             mView.DropDownItems.Add(new ToolStripSeparator());
             AddMenu(mView.DropDownItems, "Ansicht &anpassen …", () => ShowSettings(SettingsDialog.Page.Dashboard));
@@ -59,8 +48,6 @@ namespace RobocopyUI
             if (miHeaderProgress == null) return;
             foreach (var kv in miTiles) kv.Value.Checked = !tiles.IsHidden(kv.Key);
             miHeaderProgress.Checked = prefs.HeaderProgress;
-            int near = PlotChoices.OrderBy(v => Math.Abs(v - runPanel.PlotHeight)).First();
-            for (int i = 0; i < miPlot.Length; i++) miPlot[i].Checked = PlotChoices[i] == near;
         }
 
         private void ToggleTile(string id)
@@ -83,23 +70,31 @@ namespace RobocopyUI
             ApplyDashboardPrefs();
         }
 
-        private void SetPlot(int v)
-        {
-            prefs.ProgressPlot = runPanel.PlotHeight = v;
-            if (tiles.IsHidden("run")) { tiles.SetHidden("run", false); prefs.HiddenTiles = tiles.HiddenIds; }
-            SavePrefs();
-            UpdateViewMenu();
-        }
-
         /// <summary>Nach den Einstellungen: Bausteine, Kopfleiste und Höhe übernehmen.</summary>
         private void ApplyDashboardPrefs()
         {
             if (tiles.HiddenIds != prefs.HiddenTiles) tiles.SetHiddenAll(prefs.HiddenTiles);
             runPanel.PlotHeight = prefs.ProgressPlot;
+            // beide Fortschrittsanzeigen dürfen aus sein – die Statuszeile unten meldet weiter, was läuft
             if (headerProgress != null) { headerProgress.Visible = prefs.HeaderProgress; headerHost.Invalidate(); }
-            // ganz ohne Fortschritt geht es nicht: dann wenigstens die Kachel zeigen
-            if (!prefs.HeaderProgress && tiles.IsHidden("run")) { tiles.SetHidden("run", false); prefs.HiddenTiles = tiles.HiddenIds; SavePrefs(); }
             UpdateViewMenu();
+        }
+
+        /// <summary>Vorschau aus dem Einstellungsfenster: zeigt sofort, was die Schalter bewirken (ohne zu speichern).</summary>
+        private void PreviewDashboard(string hiddenIds, bool header)
+        {
+            if (tiles.HiddenIds != hiddenIds) tiles.SetHiddenAll(hiddenIds);
+            if (headerProgress != null && headerProgress.Visible != header) { headerProgress.Visible = header; headerHost.Invalidate(); }
+        }
+
+        /// <summary>Spaltengrenze an die Bildschirm-Position x setzen (Ziehen am Rand einer Kachel).</summary>
+        private void SetSplitAt(int screenX)
+        {
+            if (rootTable == null) return;
+            int inner = rootTable.ClientSize.Width - rootTable.Padding.Horizontal;
+            if (inner <= 0) return;
+            int x = rootTable.PointToClient(new Point(screenX, 0)).X;
+            SetSplit(Math.Max(28, Math.Min(72, (int)Math.Round((x - rootTable.Padding.Left) * 100.0 / inner))));
         }
 
         private void ResetDashboard()
@@ -109,6 +104,9 @@ namespace RobocopyUI
             prefs.HeaderProgress = true;
             prefs.ColumnSplit = 54;
             prefs.ProgressPlot = RunPanel.PlotNormal;
+            tiles.ResetHeights();
+            tileHeights.Clear();
+            prefs.TileHeights = "";
             SetSplit(54);
             SavePrefs();
             ApplyDashboardPrefs();

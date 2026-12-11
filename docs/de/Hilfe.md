@@ -74,7 +74,7 @@ Das Fenster besteht aus Kacheln, den **Bausteinen**:
 
 Ganz oben finden Sie das Menü (Datei, Ausführen, Extras, Ansicht, Hilfe). Im dunklen Kopf zeigt die **Fortschrittsleiste** während eines Laufs Prozent, eine kleine Tempokurve, Tempo, Restzeit und Datenmenge, dazu Pause und Stopp. Rechts oben schaltet das Mond-Symbol den Dunkelmodus ein. Ganz unten steht die Statuszeile mit der letzten Meldung.
 
-**Eigenes Dashboard:** Jede Kachel lässt sich an ihrer Titelzeile (⠿) an eine andere Stelle oder in die andere Spalte ziehen und mit **✕** ausblenden. Die Lücke zwischen den beiden Spalten ziehen Sie breiter oder schmaler, die Fortschrittskachel an ihrer Unterkante höher oder flacher. Ausgeblendete Bausteine holen Sie unter **Ansicht › Bausteine** oder über **Ansicht anpassen** (rechts in der Menüleiste) zurück. Dort lässt sich auch die Fortschrittsleiste im Kopf abschalten. **Ansicht › Kacheln fixieren** schützt die Anordnung, **Anordnung zurücksetzen** stellt den Ausgangszustand wieder her.
+**Eigenes Dashboard:** Jede Kachel lässt sich an ihrer Titelzeile (⠿) an eine andere Stelle oder in die andere Spalte ziehen und mit **✕** ausblenden. Jede Kachel lässt sich auch in der Größe ziehen: an der Unterkante höher oder flacher, am Rand zur Nachbarspalte (oder in der Lücke dazwischen) breiter oder schmaler, an der Ecke beides. Ein Doppelklick auf die Unterkante stellt die automatische Höhe wieder her. Ausgeblendete Bausteine holen Sie unter **Ansicht › Bausteine** oder über **Ansicht anpassen** (rechts in der Menüleiste) zurück. Dort lässt sich auch die Fortschrittsleiste im Kopf abschalten. **Ansicht › Kacheln fixieren** schützt die Anordnung, **Anordnung zurücksetzen** stellt den Ausgangszustand wieder her.
 
 <a id="pfade"></a>
 ## Quelle und Ziel
@@ -100,6 +100,8 @@ Ein Netzlaufwerk geben Sie so an: mit Laufwerksbuchstaben (`Z:\Backup`) oder als
 ## Der Modus: Kopieren, Verschieben, Synchronisieren, Abgleichen
 
 ![Die drei Modi](../img/de/modus.png)
+
+Jeder Modus hat sein Symbol. Was er tut, erscheint als Hinweis, sobald die Maus auf der Kachel steht.
 
 | Modus | Was passiert? | In der Quelle | Im Ziel |
 | --- | --- | --- | --- |
@@ -312,6 +314,8 @@ Die Ausgabe zeigt Zeile für Zeile, was passiert. Oben rechts wählen Sie die An
 - **Alle** – jede einzelne Zeile, auch jede Datei.
 - **Nur Fehler & Warnungen** – nur Probleme (auch mit **F9**).
 
+**Leeren** (links neben dem Filter, auch per Rechtsklick in die Ausgabe) leert nur die Anzeige. Protokolldateien und Berichte bleiben erhalten.
+
 Die Farben helfen beim Lesen:
 
 | Farbe | Bedeutung |
@@ -473,7 +477,8 @@ Liegt das Ziel in OneDrive (oder einem anderen synchronisierten Ordner), gibt es
 
 **Dashboard**
 
-- **Bausteine** – jede Kachel ein- oder ausschalten, dazu **Fortschritt in der Kopfleiste** und die **Höhe der Fortschrittskachel** (Kompakt, Normal, Groß).
+- **Bausteine** – jede Kachel ein- oder ausschalten, dazu **Fortschritt in der Kopfleiste**. Die Schalter wirken sofort im Hauptfenster; **Abbrechen** stellt den alten Stand wieder her. Beide Fortschrittsanzeigen dürfen aus sein.
+- **Größe der Kacheln** – direkt im Hauptfenster: an der **Unterkante** (kleiner Strich in der Mitte) höher oder flacher ziehen, am **Rand zur Nachbarspalte** breiter oder schmaler, an der **Ecke** beides. Ein Doppelklick auf die Unterkante stellt die automatische Höhe wieder her. Die Ausgabe füllt immer den Rest ihrer Spalte.
 - **Kacheln fixieren** – nichts lässt sich mehr versehentlich verschieben oder ausblenden. **Anordnung zurücksetzen** stellt den Ausgangszustand wieder her.
 - **Ansicht beim Programmstart** und **Lange Zeilen umbrechen** – für die Ausgabe.
 

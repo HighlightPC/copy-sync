@@ -385,7 +385,14 @@ namespace RobocopyUI
                     g.FillRectangle(b, Theme.Px(16), Theme.Px(15), Theme.Px(3), Theme.Px(17));
                 TextRenderer.DrawText(g, title, titleFont, new Point(Theme.Px(25), Theme.Px(13)), Theme.Heading, TextFormatFlags.NoPrefix);
             }
-            if (editable) DrawChrome(g, CloseRect, hotClose, chromeFont, title == null);
+            if (editable)
+            {
+                DrawChrome(g, CloseRect, hotClose, chromeFont, title == null);
+                // Griff an der Unterkante: hier lässt sich die Kachel höher oder flacher ziehen
+                using var pen = new Pen(Theme.BorderStrong, Theme.Px(1.5));
+                float cx = Width / 2f, by = Height - Theme.Px(6);
+                g.DrawLine(pen, cx - Theme.Px(12), by, cx + Theme.Px(12), by);
+            }
         }
 
         /// <summary>⠿ (verschieben) und ✕ (ausblenden) – auch für die Fortschrittskachel.</summary>
@@ -771,21 +778,22 @@ namespace RobocopyUI
     // =========================================================================
     internal sealed class ModeTile : RadioButton
     {
-        private readonly string description;
         private readonly int tone;
-        private readonly Font titleFont = Theme.SemiBold(10f), descFont = Theme.Regular(8.5f);
+        private readonly Font titleFont = Theme.SemiBold(10f);
         private bool hover;
+        /// <summary>Erklärung des Modus – erscheint als Hinweis beim Überfahren mit der Maus.</summary>
+        public string Description { get; }
 
         /// <summary>tone: 0 = Grundfarbe (Kopieren), 1 = Bernstein (Verschieben), 2 = Violett (Synchronisieren), 3 = Blau/Petrol (Abgleichen).</summary>
         public ModeTile(string title, string description, int tone = 0)
         {
-            Text = L.T(title); this.description = L.T(description); this.tone = tone;
+            Text = L.T(title); Description = L.T(description); this.tone = tone;
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             UseMnemonic = false;
             AutoSize = false;
             Cursor = Cursors.Hand;
             Dock = DockStyle.Fill;
-            Height = Theme.Px(92);
+            Height = Theme.Px(46);
             Margin = new Padding(Theme.Px(3));
         }
 
@@ -794,38 +802,10 @@ namespace RobocopyUI
         protected override void OnCheckedChanged(EventArgs e) { Invalidate(); base.OnCheckedChanged(e); }
         protected override void OnEnabledChanged(EventArgs e) { Invalidate(); base.OnEnabledChanged(e); }
 
-        private int TextLeft => Theme.Px(14) + Theme.Px(16) + Theme.Px(10);
+        private int TextLeft => Theme.Px(12) + Theme.Px(22) + Theme.Px(9);
 
         /// <summary>Breite, ab der der Titel vollständig lesbar ist.</summary>
         public int TitleWidth => TextLeft + TextRenderer.MeasureText(Text, titleFont, Size.Empty, TextFormatFlags.NoPrefix).Width + Theme.Px(10);
-
-        /// <summary>Höhe, bei der die Beschreibung in dieser Breite vollständig lesbar ist.</summary>
-        public int NeededHeight(int width)
-        {
-            int w = Math.Max(Theme.Px(60), width - TextLeft - Theme.Px(12));
-            var s = TextRenderer.MeasureText(description, descFont, new Size(w, 0), TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak);
-            return Math.Max(Theme.Px(78), Theme.Px(36) + s.Height + Theme.Px(14));
-        }
-
-        /// <summary>Hält nebeneinanderliegende Kacheln gleich hoch – so hoch, wie der längste Text braucht (auch nach Größenänderung).</summary>
-        public static void Fit(params ModeTile[] tiles)
-        {
-            bool busy = false;
-            void Apply()
-            {
-                if (busy) return;
-                busy = true;
-                try
-                {
-                    int h = 0;
-                    foreach (var t in tiles) h = Math.Max(h, t.NeededHeight(t.Width));
-                    foreach (var t in tiles) if (t.Height != h) t.Height = h;
-                }
-                finally { busy = false; }
-            }
-            foreach (var t in tiles) { t.SizeChanged += (s, e) => Apply(); t.HandleCreated += (s, e) => Apply(); }
-            Apply();
-        }
 
         protected override void OnPaint(PaintEventArgs e)
         {
@@ -839,21 +819,60 @@ namespace RobocopyUI
             float bw = Checked ? 2f : 1f;
             Theme.FillRound(g, bg, border, new RectangleF(bw / 2 + 0.5f, bw / 2 + 0.5f, Width - bw - 1.5f, Height - bw - 1.5f), Theme.Px(9), bw);
 
-            int cx = Theme.Px(14), cy = Theme.Px(15), d = Theme.Px(16);
-            using (var pen = new Pen(Checked || (hover && Enabled) ? sel : Theme.BorderStrong, 1.6f)) g.DrawEllipse(pen, cx, cy, d, d);
-            if (Checked) using (var b = new SolidBrush(sel)) g.FillEllipse(b, cx + Theme.Px(4), cy + Theme.Px(4), d - Theme.Px(8), d - Theme.Px(8));
+            float s = Theme.Px(22);
+            var box = new RectangleF(Theme.Px(12), (Height - s) / 2f, s, s);
+            Color ic = !Enabled ? Theme.Disabled : Checked || hover ? sel : Theme.Muted;
+            DrawIcon(g, box, ic, bg);
 
-            int x = cx + d + Theme.Px(10);
             var fg = Enabled ? Theme.Heading : Theme.Disabled;
-            TextRenderer.DrawText(g, Text, titleFont, new Point(x, Theme.Px(12)), fg, TextFormatFlags.NoPrefix);
-            var descRect = new Rectangle(x, Theme.Px(36), Width - x - Theme.Px(12), Height - Theme.Px(40));
-            TextRenderer.DrawText(g, description, descFont, descRect, Enabled ? Theme.Muted : Theme.Disabled,
-                TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
+            TextRenderer.DrawText(g, Text, titleFont, new Rectangle(TextLeft, 0, Math.Max(0, Width - TextLeft - Theme.Px(6)), Height), fg,
+                TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             if (Focused && ShowFocusCues)
             {
                 using var path = Theme.RoundRect(new RectangleF(Theme.Px(4), Theme.Px(4), Width - Theme.Px(9), Height - Theme.Px(9)), Theme.Px(7));
                 using var pen = new Pen(sel, 1f) { DashStyle = DashStyle.Dot };
                 g.DrawPath(pen, path);
+            }
+        }
+
+        /// <summary>Symbol je Modus: zwei Blätter (Kopieren), Blatt mit Pfeil (Verschieben), Kreispfeile (Synchronisieren), Doppelpfeil (Abgleichen).</summary>
+        private void DrawIcon(Graphics g, RectangleF r, Color c, Color back)
+        {
+            float u = r.Width / 22f;
+            using var pen = new Pen(c, Math.Max(1.4f, 1.7f * u)) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+            using var fill = new SolidBrush(back);
+            PointF P(float x, float y) => new PointF(r.X + x * u, r.Y + y * u);
+            void Sheet(float x, float y, float w, float h)
+            {
+                using var path = Theme.RoundRect(new RectangleF(r.X + x * u, r.Y + y * u, w * u, h * u), 2.2f * u);
+                g.FillPath(fill, path); g.DrawPath(pen, path);
+            }
+            void Head(PointF tip, float dx, float dy)   // Pfeilspitze in Richtung (dx, dy)
+            {
+                float a = 3.6f * u;
+                g.DrawLines(pen, new[] { new PointF(tip.X - dx * a - dy * a, tip.Y - dy * a + dx * a), tip, new PointF(tip.X - dx * a + dy * a, tip.Y - dy * a - dx * a) });
+            }
+            switch (tone)
+            {
+                case 0:   // Kopieren: zwei Blätter hintereinander
+                    Sheet(3, 2, 11, 13);
+                    Sheet(8, 7, 11, 13);
+                    break;
+                case 1:   // Verschieben: Blatt, Pfeil nach rechts hinaus
+                    Sheet(2, 4, 10, 14);
+                    g.DrawLine(pen, P(9, 11), P(20, 11));
+                    Head(P(20, 11), 1, 0);
+                    break;
+                case 2:   // Synchronisieren: zwei Kreispfeile
+                    g.DrawArc(pen, r.X + 3 * u, r.Y + 3 * u, 16 * u, 16 * u, 200, 130);
+                    g.DrawArc(pen, r.X + 3 * u, r.Y + 3 * u, 16 * u, 16 * u, 20, 130);
+                    Head(P(18.5f, 8.2f), 0.35f, 0.94f);
+                    Head(P(3.5f, 13.8f), -0.35f, -0.94f);
+                    break;
+                default:  // Abgleichen: Pfeil hin, Pfeil zurück
+                    g.DrawLine(pen, P(3, 7.5f), P(19, 7.5f)); Head(P(19, 7.5f), 1, 0);
+                    g.DrawLine(pen, P(19, 14.5f), P(3, 14.5f)); Head(P(3, 14.5f), -1, 0);
+                    break;
             }
         }
     }

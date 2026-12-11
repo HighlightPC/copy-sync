@@ -19,6 +19,10 @@ The German release notes with all details ship with every release (`Neu-in-x.y.z
 - **Automated tests** for reading robocopy's output, the progress display, the delete guard, two-way sync, the command line and the version number (`tools/run_tests.sh`); they run for every change on GitHub.
 
 ### Changed
+- **Every tile can be resized:** drag the bottom edge for the height, the edge towards the neighbouring column for the width, the corner for both; a double-click on the bottom edge restores the automatic height. The setting "Height of the progress tile" is gone.
+- **Mode tile is compact:** one line per mode with its own icon; the description appears as a hint on hover. Start, Test run and Preview explain themselves on hover too.
+- **Settings › Dashboard:** the switches are in two columns and take effect at once; both progress displays may be switched off.
+- **Clear output** as a button next to the filter and in the right-click menu – only the display is emptied, log files and reports are kept.
 - **E-mails in the style of the reports:** the test message and the report after scheduled tasks are now laid out like the HTML/PDF reports (dark header, coloured result band, key figures per job) – with a plain-text version for mail programs that show no HTML.
 - **Header:** the line below the name is now just "Copy · Move · Synchronize"; the progress in the header never covers it and shortens its own text instead of cutting it off.
 - **Options tile** is as high as the page shown – no empty space below short pages. The settings window is resizable, as high as the page shown, and language packs moved to General.

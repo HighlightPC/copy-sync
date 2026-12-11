@@ -1679,6 +1679,16 @@
   "Testlauf – es wurde nichts verändert.": "Test run – nothing was changed.",
   "Versand über": "Sent via",
   "in Ordnung": "OK",
-  "Gesendet von HPC Copy&Sync {0}": "Sent by HPC Copy&Sync {0}"
+  "Gesendet von HPC Copy&Sync {0}": "Sent by HPC Copy&Sync {0}",
+  "Leeren": "Clear",
+  "Ausgabe leeren": "Clear output",
+  "Ausgabe geleert – Protokolldateien und Berichte bleiben erhalten.": "Output cleared – log files and reports are kept.",
+  "Ausgabe leeren: leert nur die Anzeige in diesem Fenster. Protokolldateien und Berichte bleiben erhalten.": "Clear output: only empties the display in this window. Log files and reports are kept.",
+  "Tempokurve – erscheint, sobald kopiert wird": "Speed curve – appears as soon as copying starts",
+  "Prozent, Kurve, Restzeit, Pause und Stopp im Kopf des Fensters": "Percent, curve, time left, pause and stop in the header of the window",
+  "Kacheln an der Titelzeile verschieben und mit ✕ ausblenden. Größe: an der Unterkante höher oder flacher ziehen, am Rand zur Nachbarspalte breiter oder schmaler, an der Ecke beides. Doppelklick auf die Unterkante: wieder automatische Höhe.": "Move tiles by their title line and hide them with ✕. Size: drag the bottom edge to make a tile taller or flatter, the edge towards the neighbouring column to make it wider or narrower, the corner for both. Double-click the bottom edge: automatic height again.",
+  "Starten (F5): führt den gewählten Modus jetzt wirklich aus – kopiert, verschiebt oder synchronisiert von Quelle nach Ziel.": "Start (F5): really runs the chosen mode now – copies, moves or synchronizes from source to destination.",
+  "Testlauf (F6): spielt den Lauf nur durch und zeigt in der Ausgabe, was kopiert oder gelöscht würde. Verändert nichts (/L).": "Test run (F6): only simulates the run and shows in the output what would be copied or deleted. Changes nothing (/L).",
+  "Vorschau (Umschalt+F6): Liste in einem eigenen Fenster – was neu ist, sich ändert oder gelöscht würde. Verändert nichts.": "Preview (Shift+F6): a list in its own window – what is new, changes or would be deleted. Changes nothing."
  }
 }

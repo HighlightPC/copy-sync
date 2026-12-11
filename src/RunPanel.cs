@@ -21,26 +21,22 @@ namespace RobocopyUI
     /// </summary>
     internal sealed class RunPanel : Control, ITileChrome
     {
-        // Höhe der Tempokurve (Pixel bei 100 %): Kompakt, Normal, Groß; dazwischen frei an der Unterkante ziehbar
-        public const int PlotMin = 56, PlotSmall = 70, PlotNormal = 132, PlotLarge = 220, PlotMax = 320;
+        // Höhe der Tempokurve (Pixel bei 100 %); frei an der Unterkante ziehbar. Unter 30 entfällt die Kurve, die Kachel zeigt nur die Messwerte.
+        public const int PlotMin = -56, PlotSmall = 70, PlotNormal = 132, PlotLarge = 220, PlotMax = 320;
         private int plotH = PlotNormal;
         /// <summary>Höhe der Tempokurve – bestimmt die Höhe der Kachel im Lauf.</summary>
         public int PlotHeight
         {
             get => plotH;
-            set { int v = Math.Max(PlotMin, Math.Min(PlotMax, value)); if (v == plotH) return; plotH = v; if (live != null) WantedHeightChanged?.Invoke(); Invalidate(); }
+            set { int v = Math.Max(PlotMin, Math.Min(PlotMax, value)); if (v == 0) v = 1; if (v == plotH) return; plotH = v; WantedHeightChanged?.Invoke(); Invalidate(); }
         }
-        /// <summary>Die Kachel wurde an der Unterkante in der Höhe verändert (zum Speichern).</summary>
-        public event Action PlotResized;
         /// <summary>Titel, Prozent oder Messwerte haben sich geändert (für die Anzeige in der Kopfleiste).</summary>
         public event Action StateChanged;
 
-        private bool editable, hotClose, resizing;
-        private int resizeStartY, resizeStartPlot;
+        private bool editable, hotClose;
         public bool Editable { get => editable; set { if (editable == value) return; editable = value; Invalidate(); } }
         public event Action HideRequested;
         private Rectangle CloseRect => new Rectangle(Width - Px(34), Px(12), Px(22), Px(22));
-        private bool OnGrip(Point p) => live != null && editable && p.Y >= Height - Px(10);
 
         // Zustand für die Kopfleiste
         public string Title => title;
@@ -71,7 +67,8 @@ namespace RobocopyUI
                               smallFont = Theme.Regular(8.25f), bubbleFont = Theme.SemiBold(8.5f), bubbleFont2 = Theme.Regular(8.25f);
 
         /// <summary>Gewünschte Höhe – mit der Tempokurve ist die Karte höher.</summary>
-        public int WantedHeight => live != null ? Px(206 + plotH) : Px(140);
+        /// <summary>In jedem Zustand gleich hoch – die Kachel springt beim Start nicht.</summary>
+        public int WantedHeight => Px(206 + plotH);
         public event Action WantedHeightChanged;
 
         public RunPanel()
@@ -167,7 +164,7 @@ namespace RobocopyUI
             var tf = TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis;
             int right = Width - Px(18) - (editable ? Px(56) : 0);
             if (editable) Card.DrawChrome(g, CloseRect, hotClose, detailFont);
-            if (editable && live != null)
+            if (editable)
             {
                 // Griff an der Unterkante: höher oder flacher ziehen
                 using var pen = new Pen(Theme.BorderStrong, Px(1.5));
@@ -201,6 +198,20 @@ namespace RobocopyUI
             {
                 PaintLive(g);
                 return;
+            }
+
+            // Platz der Tempokurve: außerhalb eines Laufs als leerer Rahmen mit Hinweis
+            if (plotH >= 30)
+            {
+                var ph = new Rectangle(Px(18), Px(150), Width - Px(36), Height - Px(150) - Px(18));
+                Theme.FillRound(g, Theme.Surface, Theme.Border, ph, Px(8));
+                using (var grid = new Pen(Color.FromArgb(Theme.IsDark ? 40 : 90, Theme.Border)))
+                {
+                    g.DrawLine(grid, ph.X + 1, ph.Y + ph.Height / 3, ph.Right - 1, ph.Y + ph.Height / 3);
+                    g.DrawLine(grid, ph.X + 1, ph.Y + ph.Height * 2 / 3, ph.Right - 1, ph.Y + ph.Height * 2 / 3);
+                }
+                TextRenderer.DrawText(g, L.T("Tempokurve – erscheint, sobald kopiert wird"), smallFont, ph, Theme.Muted,
+                    TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             }
 
             if (stats != null && stats.Length > 0)
@@ -283,7 +294,8 @@ namespace RobocopyUI
                 TextRenderer.DrawText(g, tiles[i].v, fonts[fi], new Rectangle(tx, (int)r.Y + Px(17), tw - Px(12), Px(22)), tiles[i].c, one | TextFormatFlags.VerticalCenter);
             }
 
-            // Kurve
+            // Kurve (bei sehr flacher Kachel nur die Messwerte)
+            if (plotH < 30) return;
             var plot = new Rectangle(left, top + 2 * th + gap + Px(10), w, Px(plotH));
             Theme.FillRound(g, Theme.Surface, Theme.Border, plot, Px(8));
             using (var grid = new Pen(Color.FromArgb(Theme.IsDark ? 40 : 90, Theme.Border)))
@@ -433,31 +445,19 @@ namespace RobocopyUI
 
         protected override void OnMouseDown(MouseEventArgs e)
         {
-            if (e.Button == MouseButtons.Left && OnGrip(e.Location))
-            {
-                resizing = true; resizeStartY = Cursor.Position.Y; resizeStartPlot = plotH;
-                return;
-            }
             base.OnMouseDown(e);
         }
 
         protected override void OnMouseUp(MouseEventArgs e)
         {
-            if (resizing) { resizing = false; PlotResized?.Invoke(); return; }
             base.OnMouseUp(e);
         }
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
-            if (resizing)
-            {
-                PlotHeight = resizeStartPlot + (int)Math.Round((Cursor.Position.Y - resizeStartY) / (Theme.Px(100) / 100.0));
-                Cursor = Cursors.SizeNS;
-                return;
-            }
             bool hot = editable && CloseRect.Contains(e.Location);
             if (hot != hotClose) { hotClose = hot; Invalidate(CloseRect); }
-            Cursor = hot || StatAt(e.Location) >= 0 ? Cursors.Hand : OnGrip(e.Location) ? Cursors.SizeNS : Cursors.Default;
+            Cursor = hot || StatAt(e.Location) >= 0 ? Cursors.Hand : Cursors.Default;
             base.OnMouseMove(e);
         }
 

@@ -74,7 +74,7 @@ The window consists of tiles, the **building blocks**:
 
 At the very top you find the menu (File, Run, Tools, View, Help). During a run the **progress bar in the dark header** shows percent, a small speed curve, speed, time left and amount of data, plus pause and stop. The moon symbol at the top right switches on dark mode. At the very bottom, the status line shows the latest message.
 
-**Your own dashboard:** drag any tile by its title line (⠿) to another place or into the other column, and hide it with **✕**. Drag the gap between the two columns to make them wider or narrower, and the bottom edge of the progress tile to make it taller or flatter. Bring hidden blocks back under **View › Building blocks** or with **Customize view** (right in the menu bar), where you can also switch off the progress bar in the header. **View › Lock tiles** protects the layout, **Reset layout** restores the original.
+**Your own dashboard:** drag any tile by its title line (⠿) to another place or into the other column, and hide it with **✕**. Every tile can be resized too: drag the bottom edge to make it taller or flatter, the edge towards the neighbouring column (or the gap in between) to make it wider or narrower, the corner for both. A double-click on the bottom edge restores the automatic height. Bring hidden blocks back under **View › Building blocks** or with **Customize view** (right in the menu bar), where you can also switch off the progress bar in the header. **View › Lock tiles** protects the layout, **Reset layout** restores the original.
 
 <a id="pfade"></a>
 ## Source and destination
@@ -100,6 +100,8 @@ A network drive is entered like this: with a drive letter (`Z:\Backup`) or as a 
 ## The mode: Copy, Move, Synchronize, Two-way sync
 
 ![The three modes](../img/en/modus.png)
+
+Every mode has its icon. What it does appears as a hint when the mouse rests on the tile.
 
 | Mode | What happens? | In the source | In the destination |
 | --- | --- | --- | --- |
@@ -312,6 +314,8 @@ The output shows line by line what is happening. At the top right you choose the
 - **All** – every single line, including every file.
 - **Errors & warnings only** – problems only (also with **F9**).
 
+**Clear** (to the left of the filter, also by right-clicking the output) only empties the display. Log files and reports are kept.
+
 The colors help with reading:
 
 | Color | Meaning |
@@ -473,7 +477,8 @@ If the destination is inside OneDrive (or another synchronized folder), there ar
 
 **Dashboard**
 
-- **Building blocks** – switch each tile on or off, plus **Progress in the header** and the **Height of the progress tile** (Compact, Normal, Large).
+- **Building blocks** – switch each tile on or off, plus **Progress in the header**. The switches take effect in the main window at once; **Cancel** restores the previous state. Both progress displays may be off.
+- **Size of the tiles** – directly in the main window: drag the **bottom edge** (small line in the middle) to make a tile taller or flatter, the **edge towards the neighbouring column** to make it wider or narrower, the **corner** for both. A double-click on the bottom edge restores the automatic height. The output always fills the rest of its column.
 - **Lock tiles** – nothing can be moved or hidden by accident any more. **Reset layout** restores the original.
 - **View at program start** and **Wrap long lines** – for the output.
 

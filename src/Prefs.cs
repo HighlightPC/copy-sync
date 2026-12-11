@@ -47,6 +47,7 @@ namespace RobocopyUI
         [DataMember] public string HiddenTiles;        // ausgeblendete Bausteine, z. B. "run"
         [DataMember] public bool HeaderProgress;       // Fortschritt in der Kopfleiste
         [DataMember] public int ColumnSplit;           // Breite der linken Spalte in Prozent
+        [DataMember] public string TileHeights;        // von Hand gezogene Kachelhöhen, z. B. "opt:220,cmd:96" (Pixel bei 100 %)
         [DataMember] public int ProgressPlot;          // Höhe der Tempokurve in der Fortschrittskachel (Pixel bei 100 %)
 
         public static readonly string FilePath = Path.Combine(AppPaths.Data, "programm.json");
@@ -82,9 +83,9 @@ namespace RobocopyUI
                         if (string.IsNullOrWhiteSpace(p.Layout)) p.Layout = TileLayout.DefaultOrder;
                         if (p.MinimizeTo != "Tray") p.MinimizeTo = "Taskbar";
                         if (p.CloseAction != "Tray" && p.CloseAction != "Ask") p.CloseAction = "Exit";
-                        p.HiddenTiles ??= "";
+                        p.HiddenTiles ??= ""; p.TileHeights ??= "";
                         p.ColumnSplit = p.ColumnSplit < 25 || p.ColumnSplit > 75 ? 54 : p.ColumnSplit;
-                        p.ProgressPlot = Math.Max(RunPanel.PlotMin, Math.Min(RunPanel.PlotMax, p.ProgressPlot <= 0 ? RunPanel.PlotNormal : p.ProgressPlot));
+                        p.ProgressPlot = Math.Max(RunPanel.PlotMin, Math.Min(RunPanel.PlotMax, p.ProgressPlot == 0 ? RunPanel.PlotNormal : p.ProgressPlot));
                         return p;
                     }
             }
