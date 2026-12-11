@@ -324,11 +324,11 @@ namespace RobocopyUI
                 try
                 {
                     foreach (var f in Directory.EnumerateFiles(cur))
-                        try { var a = File.GetAttributes(f); if ((a & FileAttributes.ReadOnly) != 0) File.SetAttributes(f, a & ~FileAttributes.ReadOnly); } catch { }
+                        try { var a = File.GetAttributes(f); if ((a & FileAttributes.ReadOnly) != 0) File.SetAttributes(f, a & ~FileAttributes.ReadOnly); } catch (Exception dx) { Diag.Ignored(dx); }
                     foreach (var sub in Directory.EnumerateDirectories(cur))
-                        try { if ((File.GetAttributes(sub) & FileAttributes.ReparsePoint) == 0) stack.Push(sub); } catch { }
+                        try { if ((File.GetAttributes(sub) & FileAttributes.ReparsePoint) == 0) stack.Push(sub); } catch (Exception dx) { Diag.Ignored(dx); }
                 }
-                catch { }
+                catch (Exception dx) { Diag.Ignored(dx); }
             }
             Directory.Delete(d, true);
         }

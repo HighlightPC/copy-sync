@@ -254,7 +254,7 @@ namespace RobocopyUI
             MinimumSize = new Size(Theme.Px(420), Theme.Px(260));
             Size = new Size(Theme.Px(760), Theme.Px(520));
             ShowInTaskbar = true;
-            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception dx) { Diag.Ignored(dx); }
             Body = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Card, Padding = new Padding(Theme.Px(12), 0, Theme.Px(12), Theme.Px(12)) };
             Bar = new Panel { Dock = DockStyle.Top, Height = Theme.Px(50), BackColor = Theme.Card };
             DockButton = new FlatButton("Andocken", ButtonKind.Secondary, 104, 30) { Location = new Point(Theme.Px(12), Theme.Px(10)) };

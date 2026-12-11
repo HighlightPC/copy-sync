@@ -375,7 +375,7 @@ The other tabs are optional:
 - **Conditions** – e.g. catch up on missed runs, not on battery, wait for the network drive.
 - **Execution** – e.g. also run when nobody is logged on, or with highest privileges. A task with highest privileges is sealed: if its profile is changed later, it no longer starts until you save the task again under **Scheduled tasks › Edit**. This protects against another program secretly redirecting the task.
 - **Before and after the run** – your own commands, shut down afterwards.
-- **Notifications** – a message when something went wrong.
+- **Notifications** – a message when something went wrong, an entry in the event log and a **report by e-mail** (see below).
 
 **Run › Scheduled tasks** (Ctrl+G) shows all tasks with the next run and the last result:
 
@@ -385,6 +385,20 @@ Here you can edit tasks, start them right away, pause, duplicate and delete them
 
 > [!NOTE]
 > **When a drive is plugged in** reacts to NTFS drives. If the drive from source or destination is not among them, nothing happens. For sticks with exFAT or FAT use **Run › Watch folder**.
+
+**Report by e-mail** – proof that the backup ran, e.g. for management or a customer:
+
+1. Set up outgoing mail once: **Tools › Settings › E-mail › Set up e-mail …** and choose the **provider** at the top:
+   - **Microsoft 365** (also Outlook.com, Hotmail) or **Gmail** (also Google Workspace): **Sign in …** opens the provider's sign-in page in the browser – with multi-factor authentication as usual. There you allow sending e-mail. Copy&Sync never sees your password and may only send, not read. Mail is sent from the signed-in account. The permission is stored encrypted in the data folder and only works for your Windows account. No app password is needed; Microsoft is phasing out password sign-in over SMTP for Microsoft 365 from the end of 2026.
+   - **SMTP server** for all other providers: enter SMTP server, port 587, user, password and sender. The password is kept by the Windows Credential Manager. Port 465 is not supported.
+
+   Then send a **test message**.
+2. In the task under **Notifications › E-mail**, choose **On error** or **Always** and enter the **recipients** (separate several with `;`).
+
+The subject names the task, the result and the computer; the text lists source, destination, copied files, errors and verification for each job. The report is attached as an HTML file – or as a PDF if the profile saves a PDF report. If sending fails, the reason is in the task's log and in the diagnostic log.
+
+> [!NOTE]
+> If the task runs under a different Windows account than the one you set up e-mail with, sign in again under that account (or store the password there). With Microsoft 365, an administrator may have to approve the app once for the organisation. If you want to use your own app registration, see [EMAIL-OAUTH.md](https://github.com/HighlightPC/copy-sync/blob/main/docs/EMAIL-OAUTH.md).
 
 > [!TIP]
 > The tasks live in the Windows Task Scheduler. The program does not have to be open for them. For network drives, prefer the network path (`\\NAS\Backup`) over a drive letter (`Z:`).
@@ -452,6 +466,7 @@ If the destination is inside OneDrive (or another synchronized folder), there ar
 - **Show progress as icon** – when minimized, the program icon becomes a percent tile. Plus **Colour by task type** and **Motion shows the speed** (off: a calm tile without equalizer).
 - **When minimizing** – to the taskbar or to the notification area next to the clock. A click on the icon in the notification area brings the window back, a right-click offers **Open** and **Exit**.
 - **When closing (X)** – exit the program, go to the notification area or ask every time. While an operation is running, the program always asks before exiting.
+- **Check for new versions** – once a week the program asks GitHub whether there is a new version and then offers to open the download page. Nothing is downloaded or installed, and no settings, paths or identifiers are sent – as with any web page, GitHub only sees the IP address. Check by hand at any time with **Help › Check for a new version**.
 
 **Your own language packs**
 
@@ -564,6 +579,9 @@ In the folder `%APPDATA%\HPC CopySync`. For the portable version in the `Daten` 
 
 **Where do I find the logs?**
 **Tools › Open logs**.
+
+**Something does not work, but no error message appears.**
+Errors that the program catches and skips are written to the **diagnostic log**: **Help › Open diagnostic log**. The file `Diagnose.log` is in the `Protokolle` folder next to the settings and stays on your computer – nothing is sent anywhere. Attach the file when you report a problem to us. It can contain folder and file names; remove anything you do not want to share first.
 
 **Does the program cost anything?**
 No. Copy&Sync is open source (GPL-3.0 license) and free of charge – also for use in a company.

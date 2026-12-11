@@ -39,6 +39,10 @@ namespace RobocopyUI
         [DataMember] public bool SymbolMotion;         // Equalizer-Balken folgen dem Tempo
         [DataMember] public string MinimizeTo;         // Taskbar | Tray
         [DataMember] public string CloseAction;        // Exit | Tray | Ask
+        // Hinweis auf neue Versionen
+        [DataMember] public bool UpdateCheck;          // einmal pro Woche nach einer neuen Version suchen
+        [DataMember] public long UpdateLastCheck;      // letzte automatische Prüfung (UTC-Ticks)
+        [DataMember] public string UpdateNotified;     // für diese Version wurde schon gefragt – nicht bei jedem Start erneut
 
         public static readonly string FilePath = Path.Combine(AppPaths.Data, "programm.json");
         private static AppPrefs current;
@@ -53,6 +57,7 @@ namespace RobocopyUI
             Language = "de"; Design = "HPC"; Layout = TileLayout.DefaultOrder; FloatBounds = "";
             SlimScroll = true; HelpDots = true; ReportMaxFiles = ReportBuilder.MaxListedFiles;
             ProgressSymbol = true; SymbolModeColors = true; SymbolMotion = true; MinimizeTo = "Taskbar"; CloseAction = "Exit";
+            UpdateCheck = true; UpdateLastCheck = 0; UpdateNotified = "";
         }
 
         public static AppPrefs Load(string path)
@@ -74,9 +79,9 @@ namespace RobocopyUI
                         return p;
                     }
             }
-            catch { }
+            catch (Exception dx) { Diag.Ignored(dx); }
             var fresh = new AppPrefs();
-            try { if (!File.Exists(path)) fresh.Language = FirstRunLanguage(); } catch { }
+            try { if (!File.Exists(path)) fresh.Language = FirstRunLanguage(); } catch (Exception dx) { Diag.Ignored(dx); }
             return fresh;
         }
 
@@ -93,9 +98,9 @@ namespace RobocopyUI
                         using (var k = hive.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\HPCCopySync"))
                             if (k?.GetValue("SetupLanguage") is string s && (s == "de" || s == "en")) return s;
             }
-            catch { }
+            catch (Exception dx) { Diag.Ignored(dx); }
             try { return System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "de" ? "de" : "en"; }
-            catch { return "de"; }
+            catch (Exception dx) { Diag.Ignored(dx); return "de"; }
         }
 
         public void Save(string path = null)
@@ -114,7 +119,7 @@ namespace RobocopyUI
         private readonly AppPrefs prefs;
         private readonly System.Collections.Generic.List<L.Pack> packs = L.Packs();
         private static readonly string[] MinimizeKeys = { "Taskbar", "Tray" }, CloseKeys = { "Exit", "Tray", "Ask" };
-        private readonly ToggleSwitch tConfirm, tWrap, tNet, tAdmin, tDark, tLock, tSlim, tDots, tSymbol, tSymColor, tSymMotion;
+        private readonly ToggleSwitch tConfirm, tWrap, tNet, tAdmin, tUpdate, tDark, tLock, tSlim, tDots, tSymbol, tSymColor, tSymMotion;
         private readonly HpcCombo cbView, cbWatch, cbLang, cbDesign, cbReportMax, cbMinimize, cbClose;
         private int cx, cw;                              // aktuelle Spalte: linker Rand und Breite
 
@@ -175,6 +180,7 @@ namespace RobocopyUI
             Section("Fensterverhalten");
             cbMinimize = Combo("Beim Minimieren", Math.Max(0, Array.IndexOf(MinimizeKeys, p.MinimizeTo)), "In die Taskleiste", "In den Infobereich");
             cbClose = Combo("Beim Schließen (X)", Math.Max(0, Array.IndexOf(CloseKeys, p.CloseAction)), "Programm beenden", "In den Infobereich", "Jedes Mal fragen");
+            tUpdate = Toggle("Nach neuen Versionen suchen", "Einmal pro Woche bei GitHub nachsehen. Es wird nichts installiert.", p.UpdateCheck);
             Section("Ausgabe");
             cbView = Combo("Ansicht beim Programmstart", p.OutputView == "Alle" ? 1 : 0, "Übersicht", "Alle Zeilen");
             tWrap = Toggle("Lange Zeilen umbrechen", "Aus: eine Zeile je Meldung, mit Rollbalken.", p.WrapOutput);
@@ -185,6 +191,9 @@ namespace RobocopyUI
             Section("Bericht");
             cbReportMax = Combo("Dateiliste im Bericht höchstens", Math.Max(0, Array.FindLastIndex(ReportLimits, v => v <= p.ReportMaxFiles)),
                                 "100 Dateien", "500 Dateien", "1.000 Dateien", "5.000 Dateien");
+            Section("E-Mail-Versand");
+            var bMail = Link("E-Mail einrichten …");
+            bMail.Click += (s, e) => { using (var d = new MailSettingsDialog()) d.ShowDialog(this); };
             Y = Math.Max(Y, leftBottom);
 
             var ok = AddButton("Speichern", ButtonKind.Primary, 120, DialogResult.OK);
@@ -234,6 +243,7 @@ namespace RobocopyUI
         {
             prefs.ConfirmStart = tConfirm.Checked;
             prefs.AlwaysAdmin = tAdmin.Checked;
+            prefs.UpdateCheck = tUpdate.Checked;
             prefs.OutputView = cbView.SelectedIndex == 1 ? "Alle" : "Kurz";
             prefs.WrapOutput = tWrap.Checked;
             prefs.AutoNetDrives = tNet.Checked;

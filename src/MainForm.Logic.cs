@@ -154,7 +154,7 @@ namespace RobocopyUI
 
         private void SaveLast(Settings s)
         {
-            try { s.Save(CfgFile); } catch { }
+            try { s.Save(CfgFile); } catch (Exception dx) { Diag.Ignored(dx); }
         }
 
         // =====================================================================
@@ -228,6 +228,7 @@ namespace RobocopyUI
         private enum Phase { None, Collect, Versions, Scan, Copy, ApplyDirs, WatchDirs, Verify }
         private Phase phase;
         private RunTracker tracker;
+        private ScanProgress scanProgress;   // Zwischenstand der laufenden Analyse (Ordner und Dateien)
         private bool runDry, paused;
         private bool preparing;        // Quelle/Ziel werden gerade im Hintergrund geprüft – so lange keinen zweiten Start annehmen
         private string runModeName = "";
@@ -242,6 +243,16 @@ namespace RobocopyUI
             var t = DateTime.Now - since - (pausedTotal - pausedBase);
             if (paused) t -= DateTime.Now - pauseStart;
             return t < TimeSpan.Zero ? TimeSpan.Zero : t;
+        }
+
+        /// <summary>Zwischenstand einer Analyse („1.234 Ordner, 56.789 Dateien durchsucht  ·  “) – leer, solange nichts gezählt ist.</summary>
+        private string ScanCounts()
+        {
+            var sp = scanProgress;
+            if (sp == null) return "";
+            var (dirs, files) = sp.Counts;
+            if (dirs <= 0) return "";
+            return (files == 1 ? $"{dirs:N0} Ordner, 1 Datei durchsucht" : $"{dirs:N0} Ordner, {files:N0} Dateien durchsucht") + "  ·  ";
         }
 
         private void Prog(string title, double pct, string detail, Color? color = null, string badge = "")
@@ -268,17 +279,17 @@ namespace RobocopyUI
                     Prog("Ordner-Zeitstempel der Quelle werden erfasst …", -1, $"{collectCount:N0} Ordner erfasst  ·  {run}");
                     break;
                 case Phase.Versions:
-                    Prog("Versionierung: Was würde gelöscht oder überschrieben?", -1, $"Betroffene Dateien kommen vorher in den Versionsordner  ·  {run}", null, "Versionen");
+                    Prog("Versionierung: Was würde gelöscht oder überschrieben?", -1, ScanCounts() + $"Betroffene Dateien kommen vorher in den Versionsordner  ·  {run}", null, "Versionen");
                     break;
                 case Phase.Scan:
-                    Prog("Analyse: Was ist zu tun?", -1, $"robocopy zählt Dateien und Größen – es wird nichts verändert  ·  {run}", null, "Vorab-Analyse");
+                    Prog("Analyse: Was ist zu tun?", -1, ScanCounts() + $"robocopy zählt Dateien und Größen – es wird nichts verändert  ·  {run}", null, "Vorab-Analyse");
                     break;
                 case Phase.Copy:
                 {
                     var t = tracker;
                     if (t == null) break;
                     var (files, bytes, extras, errors) = t.Snapshot();
-                    bytes = Math.Max(bytes, LiveWrittenBytes(t));
+                    bytes = t.Progress(runDry ? -1 : ProcessControl.WrittenBytes(proc), ioLogFactor);
                     var active = ActiveTime(copyStart, copyPausedBase);
                     double rate = active.TotalSeconds >= 2 ? bytes / active.TotalSeconds : 0;
                     var parts = new List<string>();
@@ -342,18 +353,8 @@ namespace RobocopyUI
             }
         }
 
-        // Schreib-Bytes von robocopy: zeigen den Fortschritt auch innerhalb großer Dateien und mit /MT,
-        // wo robocopy eine Datei erst nach dem Kopieren meldet. Abzüglich der Bildschirm- und Protokollausgabe.
-        private long ioWritten = -1;
+        // Ausgabe von robocopy steckt mit in seinen Schreib-Bytes: Fenster 1 Byte je Zeichen, Protokoll 1 bzw. Unicode 2 Bytes
         private int ioLogFactor = 1;
-        private long LiveWrittenBytes(RunTracker t)
-        {
-            if (runDry) return 0;
-            long w = ProcessControl.WrittenBytes(proc);
-            if (w >= 0) ioWritten = w;
-            if (ioWritten <= 0) return 0;
-            return Math.Max(0, ioWritten - System.Threading.Interlocked.Read(ref t.OutputChars) * ioLogFactor);
-        }
 
         private void UpdatePauseUi()
         {
@@ -427,7 +428,7 @@ namespace RobocopyUI
                     if (runPriority == "Low") p.PriorityClass = ProcessPriorityClass.BelowNormal;
                     else if (runPriority == "Idle") p.PriorityClass = ProcessPriorityClass.Idle;
                 }
-                catch { }
+                catch (Exception dx) { Diag.Ignored(dx); }
                 UpdatePauseUi();
                 p.BeginOutputReadLine();
                 p.BeginErrorReadLine();
@@ -435,6 +436,7 @@ namespace RobocopyUI
                 finally
                 {
                     proc = null;
+                    scanProgress = null;      // Zwischenstand gilt nur für diesen Aufruf
                     if (paused) { paused = false; pausedTotal += DateTime.Now - pauseStart; }
                     UpdatePauseUi();
                 }
@@ -449,8 +451,8 @@ namespace RobocopyUI
         /// <summary>Pfad zum Vergleichen: Netzlaufwerk als UNC, vollständig aufgelöst („..“, „/“), mit Trennzeichen am Ende.</summary>
         private static string ComparePath(string p)
         {
-            try { p = NetShare.ToUnc(p) ?? p; } catch { }
-            if (Path.DirectorySeparatorChar == '\\') try { p = Path.GetFullPath(p.Replace('/', '\\')); } catch { }
+            try { p = NetShare.ToUnc(p) ?? p; } catch (Exception dx) { Diag.Ignored(dx); }
+            if (Path.DirectorySeparatorChar == '\\') try { p = Path.GetFullPath(p.Replace('/', '\\')); } catch (Exception dx) { Diag.Ignored(dx); }
             return p.TrimEnd('\\', Robo.Sep) + Robo.Sep;
         }
 
@@ -744,7 +746,8 @@ namespace RobocopyUI
                         phase = Phase.Scan;
                         SetStatus("Löschbremse: Analyse läuft …");
                         var gl = new List<string>();
-                        int gc = await RunRobocopy(Robo.BuildScanArgs(s), l => { lock (gl) gl.Add(l); });
+                        var gsp = scanProgress = new ScanProgress();
+                        int gc = await RunRobocopy(Robo.BuildScanArgs(s), l => { if (!gsp.Feed(l)) lock (gl) gl.Add(l); });
                         if (stopRequested)
                         {
                             Log(">>> Abgebrochen.");
@@ -768,7 +771,8 @@ namespace RobocopyUI
                     phase = Phase.Versions;
                     SetStatus("Versionierung: betroffene Dateien werden ermittelt …");
                     var vLines = new List<string>();
-                    int vCode = await RunRobocopy(Versioner.BuildListArgs(s), l => { lock (vLines) vLines.Add(l); });
+                    var vsp = scanProgress = new ScanProgress();
+                    int vCode = await RunRobocopy(Versioner.BuildListArgs(s), l => { vsp.Feed(l); lock (vLines) vLines.Add(l); });
                     if (stopRequested)
                     {
                         Log(">>> Abgebrochen.");
@@ -833,7 +837,8 @@ namespace RobocopyUI
                     phase = Phase.Scan;
                     SetStatus("Analyse läuft …");
                     var scanLines = new List<string>();
-                    int scanCode = await RunRobocopy(Robo.BuildScanArgs(s), l => { lock (scanLines) scanLines.Add(l); });
+                    var ssp = scanProgress = new ScanProgress();
+                    int scanCode = await RunRobocopy(Robo.BuildScanArgs(s), l => { if (!ssp.Feed(l)) lock (scanLines) scanLines.Add(l); });
                     if (stopRequested)
                     {
                         Log(">>> Abgebrochen.");
@@ -867,7 +872,6 @@ namespace RobocopyUI
                 {
                     LinesBeforeCopy = !args.Any(a => a.StartsWith("/MT", StringComparison.OrdinalIgnoreCase))
                 };
-                ioWritten = -1;
                 // Ausgabe geht an das Fenster (1 Byte je Zeichen) und ggf. in die Protokolldatei (Unicode 2 Bytes)
                 ioLogFactor = 1 + (args.Any(a => a.StartsWith("/UNILOG", StringComparison.OrdinalIgnoreCase)) ? 2
                                  : args.Any(a => a.StartsWith("/LOG", StringComparison.OrdinalIgnoreCase)) ? 1 : 0);
@@ -884,6 +888,7 @@ namespace RobocopyUI
                     statusText = "Start fehlgeschlagen."; color = Theme.Error;
                     return;
                 }
+                tr.Finish();
                 sum = RoboSummary.Parse(tr.Tail());
                 if (dryRun) GuardOk(sum);
                 if (!dryRun) AddFailures(fc.Finish(), s0);
@@ -1088,7 +1093,7 @@ namespace RobocopyUI
                         FlashWindowEx(ref fi);
                     }
                 }
-                catch { }
+                catch (Exception dx) { Diag.Ignored(dx); }
             }
             if (s.AfterRun == "Shutdown" && !dryRun)
             {
@@ -1125,11 +1130,11 @@ namespace RobocopyUI
             {
                 if (p != null && !p.HasExited)
                 {
-                    if (paused) { try { ProcessControl.Resume(p); } catch { } }
+                    if (paused) { try { ProcessControl.Resume(p); } catch (Exception dx) { Diag.Ignored(dx); } }
                     p.Kill();
                 }
             }
-            catch { }
+            catch (Exception dx) { Diag.Ignored(dx); }
             SetStatus("Wird abgebrochen …", Theme.Warning);
         }
 
@@ -1140,7 +1145,7 @@ namespace RobocopyUI
         {
             if (busy) return;
             string clip = "";
-            try { if (Clipboard.ContainsText()) clip = Clipboard.GetText(); } catch { }
+            try { if (Clipboard.ContainsText()) clip = Clipboard.GetText(); } catch (Exception dx) { Diag.Ignored(dx); }
             if (clip.IndexOf("robocopy", StringComparison.OrdinalIgnoreCase) < 0) clip = "";
             string text = InputDialog.Show(this, "Robocopy-Befehl einfügen",
                 "Einen vorhandenen robocopy-Befehl einfügen, z. B. aus einer .bat-Datei. Quelle, Ziel und Optionen werden übernommen – " +
@@ -1452,7 +1457,7 @@ namespace RobocopyUI
 
         private void CopyCommand()
         {
-            try { Clipboard.SetText(tbCommand.Text); SetStatus("Robocopy-Befehl in die Zwischenablage kopiert."); } catch { }
+            try { Clipboard.SetText(tbCommand.Text); SetStatus("Robocopy-Befehl in die Zwischenablage kopiert."); } catch (Exception dx) { Diag.Ignored(dx); }
         }
 
         private void SaveOutput()

@@ -375,7 +375,7 @@ Die weiteren Reiter sind freiwillig:
 - **Bedingungen** – z. B. verpasste Läufe nachholen, nicht im Akkubetrieb, auf das Netzlaufwerk warten.
 - **Ausführung** – z. B. auch laufen, wenn niemand angemeldet ist, oder mit höchsten Rechten. Eine Aufgabe mit höchsten Rechten ist versiegelt: Wird ihr Profil später verändert, startet sie nicht mehr, bis Sie die Aufgabe unter **Geplante Aufgaben › Bearbeiten** neu speichern. Das schützt davor, dass ein fremdes Programm die Aufgabe heimlich umlenkt.
 - **Vor und nach dem Lauf** – eigene Befehle, danach herunterfahren.
-- **Meldungen** – Benachrichtigung, wenn etwas schiefging.
+- **Meldungen** – Benachrichtigung, wenn etwas schiefging, Eintrag ins Ereignisprotokoll und **Bericht per E-Mail** (siehe unten).
 
 **Ausführen › Geplante Aufgaben** (Strg+G) zeigt alle Aufgaben mit dem nächsten Lauf und dem letzten Ergebnis:
 
@@ -385,6 +385,20 @@ Hier können Sie Aufgaben bearbeiten, sofort starten, pausieren, duplizieren und
 
 > [!NOTE]
 > **Beim Anstecken eines Laufwerks** reagiert auf NTFS-Laufwerke. Ist das Laufwerk aus Quelle oder Ziel nicht dabei, passiert nichts. Für Sticks mit exFAT oder FAT nehmen Sie **Ausführen › Ordner überwachen**.
+
+**Bericht per E-Mail** – als Nachweis, dass die Sicherung gelaufen ist, z. B. für die Geschäftsführung oder einen Kunden:
+
+1. Einmalig den Postausgang einrichten: **Extras › Einstellungen › E-Mail-Versand › E-Mail einrichten …** und oben den **Anbieter** wählen:
+   - **Microsoft 365** (auch Outlook.com, Hotmail) oder **Gmail** (auch Google Workspace): **Anmelden …** öffnet die Anmeldeseite des Anbieters im Browser – mit Mehrfaktor-Anmeldung, wie Sie es gewohnt sind. Dort erlauben Sie das Senden von E-Mails. Copy&Sync sieht Ihr Kennwort nie und darf nur senden, nicht lesen. Abgesendet wird vom angemeldeten Konto. Die Freigabe liegt verschlüsselt im Datenordner und gilt nur für Ihr Windows-Konto. Ein App-Kennwort ist nicht nötig; Microsoft schaltet die Anmeldung mit Kennwort per SMTP bei Microsoft 365 ab Ende 2026 schrittweise ab.
+   - **SMTP-Server** für alle anderen Anbieter: SMTP-Server, Port 587, Benutzer, Kennwort und Absender eintragen. Das Kennwort verwahrt die Windows-Anmeldeinformationsverwaltung. Port 465 wird nicht unterstützt.
+
+   Danach eine **Testmail** senden.
+2. In der Aufgabe unter **Meldungen › E-Mail** wählen Sie **Bei Fehler** oder **Immer** und tragen die **Empfänger** ein (mehrere mit `;` getrennt).
+
+Die E-Mail nennt im Betreff Aufgabe, Ergebnis und Rechner, im Text je Auftrag Quelle, Ziel, kopierte Dateien, Fehler und Prüfung. Der Bericht hängt als HTML-Datei an – oder als PDF, wenn das Profil einen PDF-Bericht speichert. Ging das Senden schief, steht der Grund im Protokoll der Aufgabe und im Diagnoseprotokoll.
+
+> [!NOTE]
+> Läuft die Aufgabe unter einem anderen Windows-Konto als dem, unter dem Sie den E-Mail-Versand eingerichtet haben, melden Sie sich unter diesem Konto noch einmal an (bzw. legen dort das Kennwort ab). Bei Microsoft 365 muss ein Administrator die App eventuell einmal für das Unternehmen freigeben. Wer eine eigene App-Registrierung verwenden möchte, findet die Anleitung in [EMAIL-OAUTH.md](https://github.com/HighlightPC/copy-sync/blob/main/docs/EMAIL-OAUTH.md).
 
 > [!TIP]
 > Die Aufgaben liegen in der Windows-Aufgabenplanung. Das Programm muss dafür nicht geöffnet sein. Verwenden Sie für Netzlaufwerke besser den Netzwerkpfad (`\\NAS\Backup`) als einen Laufwerksbuchstaben (`Z:`).
@@ -452,6 +466,7 @@ Liegt das Ziel in OneDrive (oder einem anderen synchronisierten Ordner), gibt es
 - **Fortschritt als Symbol anzeigen** – minimiert wird das Programmsymbol zur Prozent-Kachel. Dazu **Farbe nach Aufgabenart** und **Bewegung zeigt das Tempo** (aus: ruhige Kachel ohne Equalizer).
 - **Beim Minimieren** – in die Taskleiste oder in den Infobereich neben der Uhr. Ein Klick auf das Symbol im Infobereich holt das Fenster zurück, ein Rechtsklick bietet **Öffnen** und **Beenden**.
 - **Beim Schließen (X)** – Programm beenden, in den Infobereich oder jedes Mal fragen. Läuft gerade ein Vorgang, fragt das Programm vor dem Beenden immer nach.
+- **Nach neuen Versionen suchen** – einmal pro Woche fragt das Programm bei GitHub nach, ob es eine neue Version gibt, und bietet dann an, die Download-Seite zu öffnen. Es wird nichts heruntergeladen oder installiert, und es werden keine Einstellungen, Pfade oder Kennungen übertragen – GitHub erfährt wie bei jedem Seitenaufruf nur die IP-Adresse. Von Hand jederzeit über **Hilfe › Nach neuer Version suchen**.
 
 **Eigene Sprachpakete**
 
@@ -564,6 +579,9 @@ Im Ordner `%APPDATA%\HPC CopySync`. Bei der portablen Version im Ordner `Daten` 
 
 **Wo finde ich die Protokolle?**
 **Extras › Protokolle öffnen**.
+
+**Etwas funktioniert nicht, aber es erscheint keine Fehlermeldung.**
+Fehler, die das Programm abfängt und übergeht, schreibt es ins **Diagnoseprotokoll**: **Hilfe › Diagnoseprotokoll öffnen**. Die Datei `Diagnose.log` liegt im Ordner `Protokolle` bei den Einstellungen und bleibt auf Ihrem Rechner – es wird nichts verschickt. Für eine Fehlermeldung an uns hängen Sie die Datei an. Sie kann Ordner- und Dateinamen enthalten; entfernen Sie vorher, was Sie nicht weitergeben möchten.
 
 **Kostet das Programm etwas?**
 Nein. Copy&Sync ist Open Source (Lizenz GPL-3.0) und kostenlos – auch für die Nutzung im Unternehmen.

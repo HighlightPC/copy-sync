@@ -360,7 +360,7 @@ namespace RobocopyUI
                     catch when (File.Exists(file) && new FileInfo(file).Length == data.Length) { }      // gerade im Browser geöffnet und unverändert
                     return file;
                 }
-                catch { }
+                catch (Exception dx) { Diag.Ignored(dx); }
             }
             throw new IOException(L.T("Kein beschreibbarer Ordner für die Hilfedatei."));
         }
