@@ -8,6 +8,8 @@ The German release notes with all details ship with every release (`Neu-in-x.y.z
 ### Added
 - **Speed curve in the progress tile**: the curve grows with the real progress and shows the measured speed at every point, with a ball at the tip (speed and time left), a dashed forecast with the expected time of day, the percentage in large type and six readings (speed, time left, data, peak, files, elapsed time).
 - **Progress as icon when minimized**: the program icon becomes a percent tile with a small equalizer that follows the measured speed (Settings: on/off, colour by task type, motion). The Windows progress bar on the taskbar button is always shown during a run.
+- **Your own dashboard**: every tile (source and destination, mode, options, command, controls, progress) can be moved, hidden with ✕ and brought back under View › Building blocks or "Customize view" in the menu bar. The gap between the two columns can be dragged wider or narrower, the progress tile taller or flatter at its bottom edge (or Compact / Normal / Large).
+- **Progress in the header**: percent, a small speed curve, speed, time left and data plus pause and stop in the dark header; the large progress tile is hidden at first and can be switched on.
 - **Window behaviour** (Settings): minimize to the taskbar or to the notification area; the X button exits, goes to the notification area or asks every time.
 - **The analysis before the copy shows how far it is:** "1,234 folders, 56,789 files scanned" – on large NAS folders it no longer looks as if the program hangs.
 - **Report by e-mail after scheduled tasks** (task › Notifications › E-mail: on error or always) – proof of the backup with the result of each job and the report attached (HTML, or the PDF the profile saves). Outgoing mail is set up once under Settings › E-mail, with a test message; the password is kept by the Windows Credential Manager. SMTP with STARTTLS (port 587).
@@ -17,6 +19,8 @@ The German release notes with all details ship with every release (`Neu-in-x.y.z
 - **Automated tests** for reading robocopy's output, the progress display, the delete guard, two-way sync, the command line and the version number (`tools/run_tests.sh`); they run for every change on GitHub.
 
 ### Changed
+- **Settings reorganised**: sections on the left (General, Appearance, Dashboard, Window and icon, Network and cloud, Report and e-mail), one column per page, so long descriptions no longer overflow or overlap. The e-mail setup is under "Report and e-mail" and shows whether sending is set up.
+- **Start, test run, preview, pause and stop** are a tile of their own ("Controls"), separate from the progress.
 - **Two-way sync is now marked in blue** instead of teal, so it is clearly distinct from Copy (green). In the blue "Ocean" design it stays teal.
 
 ### Fixed

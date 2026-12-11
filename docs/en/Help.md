@@ -60,7 +60,7 @@ Behind the scenes the Windows tool **robocopy** does the work. It is part of Win
 <a id="fenster"></a>
 ## The window at a glance
 
-The window consists of six tiles:
+The window consists of tiles, the **building blocks**:
 
 | Tile | What for? |
 | --- | --- |
@@ -68,12 +68,13 @@ The window consists of six tiles:
 | **Mode** | Copy, Move or Synchronize |
 | **Options** | Fine tuning in six sections |
 | **Robocopy command** | The command the program runs |
-| **Start and status** | Buttons to start, below them progress and result |
+| **Controls** | Start, test run, preview, pause, stop |
+| **Progress tile** | Speed curve with forecast and six readings (hidden at first) |
 | **Output** | Line by line, what is happening right now |
 
-At the very top you find the menu (File, Run, Tools, View, Help). The moon symbol at the top right switches on dark mode. At the very bottom, the status line shows the latest message.
+At the very top you find the menu (File, Run, Tools, View, Help). During a run the **progress bar in the dark header** shows percent, a small speed curve, speed, time left and amount of data, plus pause and stop. The moon symbol at the top right switches on dark mode. At the very bottom, the status line shows the latest message.
 
-You can move the tiles with the mouse by their title line. Under **View** you can lock the arrangement or reset it.
+**Your own dashboard:** drag any tile by its title line (⠿) to another place or into the other column, and hide it with **✕**. Drag the gap between the two columns to make them wider or narrower, and the bottom edge of the progress tile to make it taller or flatter. Bring hidden blocks back under **View › Building blocks** or with **Customize view** (right in the menu bar), where you can also switch off the progress bar in the header. **View › Lock tiles** protects the layout, **Reset layout** restores the original.
 
 <a id="pfade"></a>
 ## Source and destination
@@ -388,7 +389,7 @@ Here you can edit tasks, start them right away, pause, duplicate and delete them
 
 **Report by e-mail** – proof that the backup ran, e.g. for management or a customer:
 
-1. Set up outgoing mail once: **Tools › Settings › E-mail › Set up e-mail …** and choose the **provider** at the top:
+1. Set up outgoing mail once: **Tools › Settings › Report and e-mail › Set up e-mail …** and choose the **provider** at the top:
    - **Microsoft 365** (also Outlook.com, Hotmail) or **Gmail** (also Google Workspace): **Sign in …** opens the provider's sign-in page in the browser – with multi-factor authentication as usual. There you allow sending e-mail. Copy&Sync never sees your password and may only send, not read. Mail is sent from the signed-in account. The permission is stored encrypted in the data folder and only works for your Windows account. No app password is needed; Microsoft is phasing out password sign-in over SMTP for Microsoft 365 from the end of 2026.
    - **SMTP server** for all other providers: enter SMTP server, port 587, user, password and sender. The password is kept by the Windows Credential Manager. Port 465 is not supported.
 
@@ -427,7 +428,7 @@ Under **Tools › Login profiles for network drives** you create one profile per
 
 Some folders may only be read by an administrator. **File › Restart as administrator** starts the program with more rights – your settings are kept. After that you can switch on **Backup mode** under **Options › Copy**.
 
-To **always** start the program with administrator rights, switch on **Tools › Settings › Always start as administrator** (or choose it at the end of the setup). Windows then asks for confirmation at every start. Scheduled tasks and command-line runs are not affected. While the program runs as administrator, **Administrator** is shown in the title bar, in the header next to the version number and in the status bar.
+To **always** start the program with administrator rights, switch on **Tools › Settings › General › Always start as administrator** (or choose it at the end of the setup). Windows then asks for confirmation at every start. Scheduled tasks and command-line runs are not affected. While the program runs as administrator, **Administrator** is shown in the title bar, in the header next to the version number and in the status bar.
 
 **Checking timestamps**
 
@@ -448,25 +449,42 @@ If the destination is inside OneDrive (or another synchronized folder), there ar
 <a id="einstellungen"></a>
 ## Settings, language and appearance
 
-**Tools › Settings** (Ctrl+,):
+**Tools › Settings** (Ctrl+,). Choose the section on the left; its settings are on the right:
 
 ![The settings](../img/en/einstellungen.png)
 
+**General**
+
 - **Language** – German or English. On its very first start the program uses the language chosen in the setup, otherwise the language of Windows. More languages can be added as a language pack (see below).
+- **Ask for confirmation before Move and Synchronize** – the safety question before starting.
+- **Always start as administrator** – see below.
+- **Check for new versions** – once a week the program asks GitHub whether there is a new version and then offers to open the download page. Nothing is downloaded or installed, and no settings, paths or identifiers are sent – as with any web page, GitHub only sees the IP address. Check by hand at any time with **Help › Check for a new version**.
+
+**Appearance**
+
 - **Theme** – HPC Green, Ocean (blue) or Graphite (gray).
 - **Dark mode** – a dark window, pleasant in the evening. Also with **Ctrl+D** or the symbol at the top right.
 
 ![Dark mode](../img/en/dunkel.png)
 
-- **Lock tiles** – the tiles can then no longer be moved by accident.
 - **Slim scroll bars** – modern, narrow scroll bars. When switched off, the program uses the Windows scroll bars.
 - **Show help dots** – the small “?” marks on the tiles.
-- **Ask for confirmation before Move and Synchronize** – the safety question before starting.
-- **Wrap long lines** – for the output.
+- **Language packs** – see below.
+
+**Dashboard**
+
+- **Building blocks** – switch each tile on or off, plus **Progress in the header** and the **Height of the progress tile** (Compact, Normal, Large).
+- **Lock tiles** – nothing can be moved or hidden by accident any more. **Reset layout** restores the original.
+- **View at program start** and **Wrap long lines** – for the output.
+
+**Window and icon**
+
 - **Show progress as icon** – when minimized, the program icon becomes a percent tile. Plus **Colour by task type** and **Motion shows the speed** (off: a calm tile without equalizer).
 - **When minimizing** – to the taskbar or to the notification area next to the clock. A click on the icon in the notification area brings the window back, a right-click offers **Open** and **Exit**.
 - **When closing (X)** – exit the program, go to the notification area or ask every time. While an operation is running, the program always asks before exiting.
-- **Check for new versions** – once a week the program asks GitHub whether there is a new version and then offers to open the download page. Nothing is downloaded or installed, and no settings, paths or identifiers are sent – as with any web page, GitHub only sees the IP address. Check by hand at any time with **Help › Check for a new version**.
+**Network and cloud** – connect network drives at start and re-check the folder date in OneDrive (see above).
+
+**Report and e-mail** – how many files the report lists at most, and **Set up e-mail …** for the report after scheduled tasks. Above it you see whether and how sending is set up.
 
 **Your own language packs**
 

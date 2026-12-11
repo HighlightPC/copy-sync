@@ -60,7 +60,7 @@ Im Hintergrund arbeitet das Windows-Werkzeug **robocopy**. Es ist in Windows ent
 <a id="fenster"></a>
 ## Das Fenster im Überblick
 
-Das Fenster besteht aus sechs Kacheln:
+Das Fenster besteht aus Kacheln, den **Bausteinen**:
 
 | Kachel | Wofür? |
 | --- | --- |
@@ -68,12 +68,13 @@ Das Fenster besteht aus sechs Kacheln:
 | **Modus** | Kopieren, Verschieben oder Synchronisieren |
 | **Optionen** | Feineinstellungen in sechs Bereichen |
 | **Robocopy-Befehl** | Der Befehl, den das Programm ausführt |
-| **Starten und Status** | Knöpfe zum Starten, darunter Fortschritt und Ergebnis |
+| **Steuerung** | Starten, Testlauf, Vorschau, Pause, Stoppen |
+| **Fortschrittskachel** | Tempokurve mit Prognose und sechs Messwerten (anfangs ausgeblendet) |
 | **Ausgabe** | Zeile für Zeile, was gerade passiert |
 
-Ganz oben finden Sie das Menü (Datei, Ausführen, Extras, Ansicht, Hilfe). Rechts oben schaltet das Mond-Symbol den Dunkelmodus ein. Ganz unten steht die Statuszeile mit der letzten Meldung.
+Ganz oben finden Sie das Menü (Datei, Ausführen, Extras, Ansicht, Hilfe). Im dunklen Kopf zeigt die **Fortschrittsleiste** während eines Laufs Prozent, eine kleine Tempokurve, Tempo, Restzeit und Datenmenge, dazu Pause und Stopp. Rechts oben schaltet das Mond-Symbol den Dunkelmodus ein. Ganz unten steht die Statuszeile mit der letzten Meldung.
 
-Die Kacheln lassen sich mit der Maus an ihrer Titelzeile verschieben. Unter **Ansicht** können Sie die Anordnung fixieren oder zurücksetzen.
+**Eigenes Dashboard:** Jede Kachel lässt sich an ihrer Titelzeile (⠿) an eine andere Stelle oder in die andere Spalte ziehen und mit **✕** ausblenden. Die Lücke zwischen den beiden Spalten ziehen Sie breiter oder schmaler, die Fortschrittskachel an ihrer Unterkante höher oder flacher. Ausgeblendete Bausteine holen Sie unter **Ansicht › Bausteine** oder über **Ansicht anpassen** (rechts in der Menüleiste) zurück. Dort lässt sich auch die Fortschrittsleiste im Kopf abschalten. **Ansicht › Kacheln fixieren** schützt die Anordnung, **Anordnung zurücksetzen** stellt den Ausgangszustand wieder her.
 
 <a id="pfade"></a>
 ## Quelle und Ziel
@@ -388,7 +389,7 @@ Hier können Sie Aufgaben bearbeiten, sofort starten, pausieren, duplizieren und
 
 **Bericht per E-Mail** – als Nachweis, dass die Sicherung gelaufen ist, z. B. für die Geschäftsführung oder einen Kunden:
 
-1. Einmalig den Postausgang einrichten: **Extras › Einstellungen › E-Mail-Versand › E-Mail einrichten …** und oben den **Anbieter** wählen:
+1. Einmalig den Postausgang einrichten: **Extras › Einstellungen › Bericht und E-Mail › E-Mail einrichten …** und oben den **Anbieter** wählen:
    - **Microsoft 365** (auch Outlook.com, Hotmail) oder **Gmail** (auch Google Workspace): **Anmelden …** öffnet die Anmeldeseite des Anbieters im Browser – mit Mehrfaktor-Anmeldung, wie Sie es gewohnt sind. Dort erlauben Sie das Senden von E-Mails. Copy&Sync sieht Ihr Kennwort nie und darf nur senden, nicht lesen. Abgesendet wird vom angemeldeten Konto. Die Freigabe liegt verschlüsselt im Datenordner und gilt nur für Ihr Windows-Konto. Ein App-Kennwort ist nicht nötig; Microsoft schaltet die Anmeldung mit Kennwort per SMTP bei Microsoft 365 ab Ende 2026 schrittweise ab.
    - **SMTP-Server** für alle anderen Anbieter: SMTP-Server, Port 587, Benutzer, Kennwort und Absender eintragen. Das Kennwort verwahrt die Windows-Anmeldeinformationsverwaltung. Port 465 wird nicht unterstützt.
 
@@ -427,7 +428,7 @@ Unter **Extras › Anmeldeprofile für Netzlaufwerke** legen Sie für jede Freig
 
 Manche Ordner darf nur ein Administrator lesen. **Datei › Als Administrator neu starten** startet das Programm mit mehr Rechten – Ihre Einstellungen bleiben erhalten. Danach können Sie unter **Optionen › Kopieren** den **Sicherungsmodus** einschalten.
 
-Soll das Programm **immer** mit Administratorrechten starten, schalten Sie **Extras › Einstellungen › Immer als Administrator starten** ein (oder wählen es am Ende des Setups). Windows fragt dann bei jedem Start nach der Bestätigung. Geplante Aufgaben und Läufe über die Befehlszeile bleiben davon unberührt. Läuft das Programm als Administrator, steht **Administrator** in der Titelzeile, im Kopf neben der Versionsnummer und in der Statusleiste.
+Soll das Programm **immer** mit Administratorrechten starten, schalten Sie **Extras › Einstellungen › Allgemein › Immer als Administrator starten** ein (oder wählen es am Ende des Setups). Windows fragt dann bei jedem Start nach der Bestätigung. Geplante Aufgaben und Läufe über die Befehlszeile bleiben davon unberührt. Läuft das Programm als Administrator, steht **Administrator** in der Titelzeile, im Kopf neben der Versionsnummer und in der Statusleiste.
 
 **Zeitstempel kontrollieren**
 
@@ -448,25 +449,42 @@ Liegt das Ziel in OneDrive (oder einem anderen synchronisierten Ordner), gibt es
 <a id="einstellungen"></a>
 ## Einstellungen, Sprache und Aussehen
 
-**Extras › Einstellungen** (Strg+,):
+**Extras › Einstellungen** (Strg+,). Links wählen Sie den Bereich, rechts stehen seine Einstellungen:
 
 ![Die Einstellungen](../img/de/einstellungen.png)
 
+**Allgemein**
+
 - **Sprache** – Deutsch oder Englisch. Beim allerersten Start nimmt das Programm die Sprache, die im Setup gewählt wurde, sonst die Sprache von Windows. Weitere Sprachen lassen sich als Sprachpaket ergänzen (siehe unten).
+- **Vor Verschieben und Synchronisieren nachfragen** – die Sicherheitsfrage vor dem Start.
+- **Immer als Administrator starten** – siehe unten.
+- **Nach neuen Versionen suchen** – einmal pro Woche fragt das Programm bei GitHub nach, ob es eine neue Version gibt, und bietet dann an, die Download-Seite zu öffnen. Es wird nichts heruntergeladen oder installiert, und es werden keine Einstellungen, Pfade oder Kennungen übertragen – GitHub erfährt wie bei jedem Seitenaufruf nur die IP-Adresse. Von Hand jederzeit über **Hilfe › Nach neuer Version suchen**.
+
+**Darstellung**
+
 - **Design** – HPC Grün, Ozean (Blau) oder Graphit (Grau).
 - **Dunkelmodus** – dunkles Fenster, angenehm am Abend. Auch mit **Strg+D** oder dem Symbol rechts oben.
 
 ![Der Dunkelmodus](../img/de/dunkel.png)
 
-- **Kacheln fixieren** – die Kacheln lassen sich dann nicht mehr versehentlich verschieben.
 - **Schlanke Scrollbalken** – moderne, schmale Rollbalken. Ausgeschaltet verwendet das Programm die Rollbalken von Windows.
 - **Hilfe-Punkte anzeigen** – die kleinen „?“ an den Kacheln.
-- **Vor Verschieben und Synchronisieren nachfragen** – die Sicherheitsfrage vor dem Start.
-- **Lange Zeilen umbrechen** – für die Ausgabe.
+- **Sprachpakete** – siehe unten.
+
+**Dashboard**
+
+- **Bausteine** – jede Kachel ein- oder ausschalten, dazu **Fortschritt in der Kopfleiste** und die **Höhe der Fortschrittskachel** (Kompakt, Normal, Groß).
+- **Kacheln fixieren** – nichts lässt sich mehr versehentlich verschieben oder ausblenden. **Anordnung zurücksetzen** stellt den Ausgangszustand wieder her.
+- **Ansicht beim Programmstart** und **Lange Zeilen umbrechen** – für die Ausgabe.
+
+**Fenster und Symbol**
+
 - **Fortschritt als Symbol anzeigen** – minimiert wird das Programmsymbol zur Prozent-Kachel. Dazu **Farbe nach Aufgabenart** und **Bewegung zeigt das Tempo** (aus: ruhige Kachel ohne Equalizer).
 - **Beim Minimieren** – in die Taskleiste oder in den Infobereich neben der Uhr. Ein Klick auf das Symbol im Infobereich holt das Fenster zurück, ein Rechtsklick bietet **Öffnen** und **Beenden**.
 - **Beim Schließen (X)** – Programm beenden, in den Infobereich oder jedes Mal fragen. Läuft gerade ein Vorgang, fragt das Programm vor dem Beenden immer nach.
-- **Nach neuen Versionen suchen** – einmal pro Woche fragt das Programm bei GitHub nach, ob es eine neue Version gibt, und bietet dann an, die Download-Seite zu öffnen. Es wird nichts heruntergeladen oder installiert, und es werden keine Einstellungen, Pfade oder Kennungen übertragen – GitHub erfährt wie bei jedem Seitenaufruf nur die IP-Adresse. Von Hand jederzeit über **Hilfe › Nach neuer Version suchen**.
+**Netzwerk und Cloud** – Netzlaufwerke beim Start einbinden und das Ordnerdatum in OneDrive nachkontrollieren (siehe oben).
+
+**Bericht und E-Mail** – wie viele Dateien der Bericht höchstens auflistet, und **E-Mail einrichten …** für den Bericht nach geplanten Aufgaben (siehe [Bericht per E-Mail](#aufgaben)). Darüber steht, ob und womit der Versand eingerichtet ist.
 
 **Eigene Sprachpakete**
 

@@ -275,7 +275,12 @@ namespace RobocopyUI
                         TextFormatFlags.NoPrefix | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
                 }
             }
-            TextRenderer.DrawText(g, subtitle, subFont, new Point(x + Theme.Px(1), ty + ts.Height - Theme.Px(2)), Theme.Mint, TextFormatFlags.NoPrefix);
+            // rechts kann der Fortschritt sitzen: Untertitel davor kürzen
+            int subRight = Width - Theme.Px(80);
+            foreach (Control c in Controls) if (c.Visible) subRight = Math.Min(subRight, c.Left - Theme.Px(16));
+            if (subRight - x > Theme.Px(80))
+                TextRenderer.DrawText(g, subtitle, subFont, new Rectangle(x + Theme.Px(1), ty + ts.Height - Theme.Px(2), subRight - x, Theme.Px(20)), Theme.Mint,
+                    TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
             using (var accent = new SolidBrush(Theme.Accent))
                 g.FillRectangle(accent, 0, Height - Theme.Px(3), Width, Theme.Px(3));
             DrawToggle(g);
@@ -285,13 +290,30 @@ namespace RobocopyUI
     // =========================================================================
     //  Karte (weiß, abgerundet, mit Titel)
     // =========================================================================
-    internal sealed class Card : Panel
+    internal sealed class Card : Panel, ITileChrome
     {
         private readonly string title;
-        private readonly Font titleFont = Theme.SemiBold(10.5f);
+        private readonly Font titleFont = Theme.SemiBold(10.5f), chromeFont = Theme.Regular(9f);
+        private bool editable, hotClose;
+        private readonly Padding basePad;
 
         /// <summary>Rechtes Ende des Titels – dahinter sitzt der Hilfe-Punkt.</summary>
         public int TitleRight => Theme.Px(25) + (title == null ? 0 : Theme.Measure(title, titleFont).Width);
+
+        /// <summary>Eigenes Dashboard: ⠿ und ✕ zeigen, solange die Kacheln nicht fixiert sind.</summary>
+        public bool Editable
+        {
+            get => editable;
+            set
+            {
+                if (editable == value) return;
+                editable = value;
+                // ohne Titel sitzen die Knöpfe rechts neben dem Inhalt
+                if (title == null) Padding = value ? new Padding(basePad.Left, basePad.Top, basePad.Right + Theme.Px(22), basePad.Bottom) : basePad;
+                Invalidate();
+            }
+        }
+        public event Action HideRequested;
 
         public Card(string title, bool fill = false)
         {
@@ -299,9 +321,29 @@ namespace RobocopyUI
             DoubleBuffered = true; ResizeRedraw = true;
             BackColor = Theme.Surface;
             Dock = DockStyle.Fill;
-            Padding = new Padding(Theme.Px(16), title == null ? Theme.Px(14) : Theme.Px(42), Theme.Px(16), Theme.Px(14));
+            Padding = basePad = new Padding(Theme.Px(16), title == null ? Theme.Px(14) : Theme.Px(42), Theme.Px(16), Theme.Px(14));
             Margin = new Padding(0, 0, 0, Theme.Px(12));
             if (!fill) { AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink; }
+        }
+
+        private Rectangle CloseRect => title == null
+            ? new Rectangle(Width - Theme.Px(30), Theme.Px(8), Theme.Px(22), Theme.Px(22))
+            : new Rectangle(Width - Theme.Px(34), Theme.Px(12), Theme.Px(22), Theme.Px(22));
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            bool hot = editable && CloseRect.Contains(e.Location);
+            if (hot != hotClose) { hotClose = hot; Invalidate(CloseRect); }
+            if (hot) Cursor = Cursors.Hand;
+        }
+
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); if (hotClose) { hotClose = false; Invalidate(CloseRect); } }
+
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            base.OnMouseClick(e);
+            if (editable && e.Button == MouseButtons.Left && CloseRect.Contains(e.Location)) HideRequested?.Invoke();
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -315,6 +357,23 @@ namespace RobocopyUI
                     g.FillRectangle(b, Theme.Px(16), Theme.Px(15), Theme.Px(3), Theme.Px(17));
                 TextRenderer.DrawText(g, title, titleFont, new Point(Theme.Px(25), Theme.Px(13)), Theme.Heading, TextFormatFlags.NoPrefix);
             }
+            if (editable) DrawChrome(g, CloseRect, hotClose, chromeFont, title == null);
+        }
+
+        /// <summary>⠿ (verschieben) und ✕ (ausblenden) – auch für die Fortschrittskachel.</summary>
+        internal static void DrawChrome(Graphics g, Rectangle close, bool hot, Font font, bool stacked = false)
+        {
+            // ohne Titel: Griff unter dem ✕, damit der Inhalt seine Breite behält
+            var grip = stacked ? new Rectangle(close.X, close.Bottom + Theme.Px(2), close.Width, close.Height)
+                               : new Rectangle(close.X - close.Width - Theme.Px(2), close.Y, close.Width, close.Height);
+            var c = TextFormatFlags.NoPrefix | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine;
+            if (hot) Theme.FillRound(g, Theme.Soft, Color.Empty, close, close.Height / 2f, 0);
+            // Griff: 2 × 3 Punkte
+            using (var b = new SolidBrush(Theme.Muted))
+                for (int i = 0; i < 3; i++)
+                    for (int j = 0; j < 2; j++)
+                        g.FillEllipse(b, grip.X + grip.Width / 2f - Theme.Px(4) + j * Theme.Px(5), grip.Y + grip.Height / 2f - Theme.Px(6) + i * Theme.Px(5), Theme.Px(2.6), Theme.Px(2.6));
+            TextRenderer.DrawText(g, "✕", font, close, hot ? Theme.Error : Theme.Muted, c);
         }
     }
 

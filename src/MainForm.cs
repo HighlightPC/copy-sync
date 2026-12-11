@@ -86,7 +86,10 @@ namespace RobocopyUI
         private ToolStripMenuItem miFailures, miShellMenu, miReport, miAdmin;
         private FlatButton btnTest, btnStart, btnStop, btnPause, btnPreview;
         private RunPanel runPanel;
-        private TableLayoutPanel runBlock;
+        private Panel runHost;
+        private HeaderPanel headerHost;
+        private HeaderProgress headerProgress;
+        private TableLayoutPanel rootTable;
         private ToolStripMenuItem miPause;
         private StatusBar statusBar;
         private Control[] lockable;
@@ -370,6 +373,7 @@ namespace RobocopyUI
             header.Badge = "v" + AppVer;
             if (ShowsAdmin) header.Badge2 = L.T("Administrator");
             header.ThemeClick += (s, e) => ToggleDark();
+            headerHost = header;
 
             // --- Quelle und Ziel --------------------------------------------------------
             tbSource = NewText();
@@ -596,11 +600,11 @@ namespace RobocopyUI
             AddHelp(cardCmd, "cmd");
 
             // --- Aktionen -------------------------------------------------------------------------
-            btnStart = new FlatButton("▶  Starten", ButtonKind.Primary, 120, 44);
-            btnTest = new FlatButton("Testlauf", ButtonKind.Secondary, 86, 44);
-            btnPreview = new FlatButton("Vorschau", ButtonKind.Secondary, 90, 44);
-            btnPause = new FlatButton("❚❚  Pause", ButtonKind.Secondary, 100, 44);
-            btnStop = new FlatButton("■  Stoppen", ButtonKind.Danger, 92, 44);
+            btnStart = new FlatButton("▶  Starten", ButtonKind.Primary, 104, 44);
+            btnTest = new FlatButton("Testlauf", ButtonKind.Secondary, 80, 44);
+            btnPreview = new FlatButton("Vorschau", ButtonKind.Secondary, 84, 44);
+            btnPause = new FlatButton("❚❚  Pause", ButtonKind.Secondary, 92, 44);
+            btnStop = new FlatButton("■  Stoppen", ButtonKind.Danger, 88, 44);
             btnPreview.Click += (s, e) => ShowPreview();
             tip.SetToolTip(btnPreview, "Vorschau der Änderungen (Umschalt+F6): Liste, was neu ist, sich ändert oder gelöscht würde. Verändert nichts.");
             btnStart.Click += (s, e) => StartRun(false);
@@ -611,7 +615,7 @@ namespace RobocopyUI
             tip.SetToolTip(btnTest, "Testlauf (F6): zeigt, was kopiert/gelöscht würde – ohne etwas zu verändern (/L).");
             tip.SetToolTip(btnPause, "Kopieren anhalten und später fortsetzen (F8)");
             tip.SetToolTip(btnStop, "Stoppen (Umschalt+F5)");
-            var actions = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, BackColor = Theme.Surface, Margin = new Padding(0, 0, 0, Px(8)) };
+            var actions = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, BackColor = Theme.Card, Margin = new Padding(0) };
             actions.Controls.AddRange(new Control[] { btnStart, btnTest, btnPreview, btnPause, btnStop });
             runPanel = new RunPanel { Dock = DockStyle.Fill };
 
@@ -643,27 +647,35 @@ namespace RobocopyUI
 
             // --- Spalten ------------------------------------------------------------------------------
             // Kacheln: frei anordenbar (an der Titelzeile ziehen); Start-Leiste und Status wandern gemeinsam
-            runBlock = new TableLayoutPanel { ColumnCount = 1, RowCount = 2, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill, BackColor = Theme.Surface, Margin = new Padding(0) };
-            runBlock.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            runBlock.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            runBlock.RowStyles.Add(new RowStyle(SizeType.Absolute, Px(152)));
-            runBlock.Controls.Add(actions, 0, 0);
-            runBlock.Controls.Add(runPanel, 0, 1);
-            runPanel.WantedHeightChanged += () => { runBlock.RowStyles[1].Height = runPanel.WantedHeight + Px(12); runBlock.PerformLayout(); };
+            // Steuerung und Fortschritt sind eigene Bausteine (ab 2.1): einzeln verschieben, ausblenden, Fortschritt in der Höhe ziehen
+            var cardActions = NewCard(null, actions);
+            runPanel.PlotHeight = prefs.ProgressPlot;
+            runHost = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Surface, Margin = new Padding(0, 0, 0, Px(12)), Height = runPanel.WantedHeight };
+            runPanel.Margin = new Padding(0);
+            runHost.Controls.Add(runPanel);
+            runPanel.WantedHeightChanged += () => runHost.Height = runPanel.WantedHeight;
+            runPanel.PlotResized += () => { prefs.ProgressPlot = runPanel.PlotHeight; SavePrefs(); };
             tiles = new TileLayout(this) { Locked = prefs.LockLayout };
             tiles.Add("paths", cardPaths, cardPaths, Px(40));
             tiles.Add("mode", cardMode, cardMode, Px(40));
             tiles.Add("opt", cardOpt, cardOpt, Px(40));
             tiles.Add("cmd", cardCmd, cardCmd, Px(40));
-            tiles.Add("run", runBlock, runPanel, Px(32));
+            tiles.Add("actions", cardActions, cardActions, Px(400));
+            tiles.Add("run", runHost, runPanel, Px(32));
             tiles.Add("out", cardOut, cardOut, Px(40));
             tiles.Changed += () => { prefs.Layout = tiles.Serialize(); SavePrefs(); };
             tiles.DetachRequested += p => DetachOutput(p);
-            tiles.Load(prefs.Layout);
+            tiles.HiddenChanged += id =>
+            {
+                prefs.HiddenTiles = tiles.HiddenIds; SavePrefs(); UpdateViewMenu();
+                SetStatus(string.Format(L.T("„{0}“ ausgeblendet – zurückholen unter Ansicht › Bausteine."), L.T(TileLayout.Hideable.First(h => h.id == id).name)));
+            };
+            tiles.Load(prefs.Layout, prefs.HiddenTiles);
 
-            var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Theme.Surface, Padding = new Padding(Px(14), Px(14), Px(14), Px(4)) };
-            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 54));
-            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 46));
+            var root = rootTable = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Theme.Surface, Padding = new Padding(Px(14), Px(14), Px(14), Px(4)) };
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, prefs.ColumnSplit));
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100 - prefs.ColumnSplit));
+            InitColumnSplit(root);
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             root.Controls.Add(prefs.SlimScroll ? new SlimHost(tiles.Hosts[0]) : tiles.Hosts[0], 0, 0);
             root.Controls.Add(prefs.SlimScroll ? new SlimHost(tiles.Hosts[1]) : tiles.Hosts[1], 1, 0);
@@ -736,7 +748,7 @@ namespace RobocopyUI
             miDark.Checked = Theme.IsDark;
             miLock = AddMenu(mView.DropDownItems, "Kacheln &fixieren", ToggleLock);
             miLock.Checked = prefs.LockLayout;
-            AddMenu(mView.DropDownItems, "Anordnung &zurücksetzen", () => tiles.Reset());
+            BuildViewMenu(mView);
 
             var mHelp = new ToolStripMenuItem("&Hilfe");
             menu.Items.Add(mHelp);
@@ -758,6 +770,7 @@ namespace RobocopyUI
             Controls.Add(statusBar);
             Controls.Add(menu);
             Controls.Add(header);
+            InitHeaderProgress();
             MainMenuStrip = menu;
 
             lockable = new Control[] { cardPaths, cardMode, cardOpt };
@@ -958,15 +971,18 @@ namespace RobocopyUI
             RebuildOutput();
         }
 
-        private void ShowSettings()
+        private void ShowSettings() => ShowSettings(SettingsDialog.Page.General);
+
+        private void ShowSettings(SettingsDialog.Page page)
         {
-            using var dlg = new SettingsDialog(prefs);
+            using var dlg = new SettingsDialog(prefs, page);
             if (dlg.ShowDialog(this) != DialogResult.OK) return;
             dlg.Apply();
             SavePrefs();
             if (tbOutput.WordWrap != prefs.WrapOutput) { tbOutput.WordWrap = prefs.WrapOutput; RebuildOutput(); }
             tiles.Locked = prefs.LockLayout; miLock.Checked = prefs.LockLayout;
-            if (dlg.ResetLayout) tiles.Reset();
+            ApplyDashboardPrefs();
+            if (dlg.ResetLayout) ResetDashboard();
             SetStatus("Einstellungen gespeichert.", Theme.Success);
             // Sprache, Design, Hell/Dunkel: Fenster neu aufbauen
             if (prefs.Language != L.Code || prefs.Design != Theme.Design || prefs.Dark != Theme.IsDark || dlg.NeedsRebuild) RebuildUi();

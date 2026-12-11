@@ -19,8 +19,36 @@ namespace RobocopyUI
     /// Karte für Fortschritt und Ergebnis: Titel, Prozent, Balken (bestimmt oder laufend), Detailzeile –
     /// nach dem Lauf Kennzahl-Kacheln. Komplett selbst gezeichnet.
     /// </summary>
-    internal sealed class RunPanel : Control
+    internal sealed class RunPanel : Control, ITileChrome
     {
+        // Höhe der Tempokurve (Pixel bei 100 %): Kompakt, Normal, Groß; dazwischen frei an der Unterkante ziehbar
+        public const int PlotMin = 56, PlotSmall = 70, PlotNormal = 132, PlotLarge = 220, PlotMax = 320;
+        private int plotH = PlotNormal;
+        /// <summary>Höhe der Tempokurve – bestimmt die Höhe der Kachel im Lauf.</summary>
+        public int PlotHeight
+        {
+            get => plotH;
+            set { int v = Math.Max(PlotMin, Math.Min(PlotMax, value)); if (v == plotH) return; plotH = v; if (live != null) WantedHeightChanged?.Invoke(); Invalidate(); }
+        }
+        /// <summary>Die Kachel wurde an der Unterkante in der Höhe verändert (zum Speichern).</summary>
+        public event Action PlotResized;
+        /// <summary>Titel, Prozent oder Messwerte haben sich geändert (für die Anzeige in der Kopfleiste).</summary>
+        public event Action StateChanged;
+
+        private bool editable, hotClose, resizing;
+        private int resizeStartY, resizeStartPlot;
+        public bool Editable { get => editable; set { if (editable == value) return; editable = value; Invalidate(); } }
+        public event Action HideRequested;
+        private Rectangle CloseRect => new Rectangle(Width - Px(34), Px(12), Px(22), Px(22));
+        private bool OnGrip(Point p) => live != null && editable && p.Y >= Height - Px(10);
+
+        // Zustand für die Kopfleiste
+        public string Title => title;
+        public string Detail => detail;
+        public double Percent => percent;
+        public Color TitleColor => titleColor;
+        public Color BarColor => barColor;
+        public LiveInfo Live => live;
         private string title = "Bereit", detail = "", badge = "";
         private Color titleColor = Theme.Heading, barColor = Theme.Primary;
         private double percent = -2;            // -2 = kein Balken, -1 = unbestimmt, 0..100
@@ -43,7 +71,7 @@ namespace RobocopyUI
                               smallFont = Theme.Regular(8.25f), bubbleFont = Theme.SemiBold(8.5f), bubbleFont2 = Theme.Regular(8.25f);
 
         /// <summary>Gewünschte Höhe – mit der Tempokurve ist die Karte höher.</summary>
-        public int WantedHeight => live != null ? Px(338) : Px(140);
+        public int WantedHeight => live != null ? Px(206 + plotH) : Px(140);
         public event Action WantedHeightChanged;
 
         public RunPanel()
@@ -62,6 +90,7 @@ namespace RobocopyUI
             title = text; detail = hint; badge = ""; titleColor = Theme.Heading; percent = -2; stats = null;
             steps = stepTexts != null && stepTexts.Length > 0 ? stepTexts : null;
             anim.Enabled = false; Invalidate();
+            StateChanged?.Invoke();
         }
 
         /// <param name="pct">-1 = unbestimmt, sonst 0..100</param>
@@ -73,6 +102,7 @@ namespace RobocopyUI
             barColor = color.HasValue && color.Value != Theme.Heading ? color.Value : Theme.Primary;
             anim.Enabled = pct < 0 && pct > -2;
             Invalidate();
+            StateChanged?.Invoke();
         }
 
         public void SetResult(string text, Color color, IList<Stat> values, string detailText)
@@ -84,6 +114,7 @@ namespace RobocopyUI
             statRects = new RectangleF[0];
             anim.Enabled = false;
             Invalidate();
+            StateChanged?.Invoke();
         }
 
         /// <summary>Neuer Kopierlauf: die Tempokurve beginnt leer.</summary>
@@ -110,6 +141,7 @@ namespace RobocopyUI
             histLast = Math.Max(histLast, b);
             if (!was) WantedHeightChanged?.Invoke();
             Invalidate();
+            StateChanged?.Invoke();
         }
 
         private void EndLive()
@@ -133,7 +165,16 @@ namespace RobocopyUI
             using (var b = new SolidBrush(titleColor == Theme.Heading ? Theme.Primary : titleColor))
                 g.FillEllipse(b, x, y + Px(5), Px(9), Px(9));
             var tf = TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis;
-            int right = Width - Px(18);
+            int right = Width - Px(18) - (editable ? Px(56) : 0);
+            if (editable) Card.DrawChrome(g, CloseRect, hotClose, detailFont);
+            if (editable && live != null)
+            {
+                // Griff an der Unterkante: höher oder flacher ziehen
+                using var pen = new Pen(Theme.BorderStrong, Px(1.5));
+                float cx = Width / 2f, by = Height - Px(5);
+                g.DrawLine(pen, cx - Px(14), by - Px(2), cx + Px(14), by - Px(2));
+                g.DrawLine(pen, cx - Px(8), by + Px(1), cx + Px(8), by + Px(1));
+            }
             string pctText = percent >= 0 && live == null ? $"{Math.Floor(percent):0} %" : "";
             int pctW = pctText.Length > 0 ? TextRenderer.MeasureText(pctText, pctFont).Width : 0;
             if (pctText.Length > 0)
@@ -232,7 +273,7 @@ namespace RobocopyUI
             }
 
             // Kurve
-            var plot = new Rectangle(left, top + 2 * th + gap + Px(10), w, Px(132));
+            var plot = new Rectangle(left, top + 2 * th + gap + Px(10), w, Px(plotH));
             Theme.FillRound(g, Theme.Surface, Theme.Border, plot, Px(8));
             using (var grid = new Pen(Color.FromArgb(Theme.IsDark ? 40 : 90, Theme.Border)))
             {
@@ -379,14 +420,70 @@ namespace RobocopyUI
             return -1;
         }
 
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left && OnGrip(e.Location))
+            {
+                resizing = true; resizeStartY = Cursor.Position.Y; resizeStartPlot = plotH;
+                return;
+            }
+            base.OnMouseDown(e);
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            if (resizing) { resizing = false; PlotResized?.Invoke(); return; }
+            base.OnMouseUp(e);
+        }
+
         protected override void OnMouseMove(MouseEventArgs e)
         {
-            Cursor = StatAt(e.Location) >= 0 ? Cursors.Hand : Cursors.Default;
+            if (resizing)
+            {
+                PlotHeight = resizeStartPlot + (int)Math.Round((Cursor.Position.Y - resizeStartY) / (Theme.Px(100) / 100.0));
+                Cursor = Cursors.SizeNS;
+                return;
+            }
+            bool hot = editable && CloseRect.Contains(e.Location);
+            if (hot != hotClose) { hotClose = hot; Invalidate(CloseRect); }
+            Cursor = hot || StatAt(e.Location) >= 0 ? Cursors.Hand : OnGrip(e.Location) ? Cursors.SizeNS : Cursors.Default;
             base.OnMouseMove(e);
+        }
+
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); if (hotClose) { hotClose = false; Invalidate(CloseRect); } }
+
+        /// <summary>Tempokurve klein zeichnen (Kopfleiste): Fläche, Linie und Ball bis zum aktuellen Fortschritt.</summary>
+        public void DrawMiniCurve(Graphics g, RectangleF r, Color c)
+        {
+            var d = live;
+            if (d == null) return;
+            double scale = Math.Max(1, Math.Max(d.Peak, d.Rate));
+            float baseY = r.Bottom - 1, span = r.Height - Theme.Px(6);
+            Func<double, float> Y = v => baseY - Theme.Px(2) - (float)(Math.Min(1, v / scale) * span);
+            float edgeX = r.X + (float)(r.Width * Math.Max(0, Math.Min(100, d.Percent)) / 100.0);
+            var pts = new List<PointF>();
+            for (int i = 0; i <= histLast && i < hist.Length; i++)
+            {
+                double sum = 0; int n = 0;
+                for (int j = i - 2; j <= i + 2; j++) if (j >= 0 && j <= histLast && histHas[j]) { sum += hist[j]; n++; }
+                pts.Add(new PointF(Math.Min(edgeX, r.X + (float)((i + 0.5) / hist.Length * r.Width)), Y(n > 0 ? sum / n : 0)));
+            }
+            var ball = new PointF(edgeX, Y(d.Paused ? (histLast >= 0 ? hist[histLast] : 0) : d.Rate));
+            pts.Add(ball);
+            if (pts.Count >= 2)
+            {
+                var poly = new List<PointF>(pts) { new PointF(ball.X, baseY), new PointF(pts[0].X, baseY) };
+                using (var b = new SolidBrush(Color.FromArgb(60, c))) g.FillPolygon(b, poly.ToArray());
+                using (var pen = new Pen(c, Theme.Px(1.6)) { LineJoin = LineJoin.Round }) g.DrawLines(pen, pts.ToArray());
+            }
+            float r0 = Theme.Px(4);
+            using (var b = new SolidBrush(Color.FromArgb(70, c))) g.FillEllipse(b, ball.X - r0 * 2, ball.Y - r0 * 2, r0 * 4, r0 * 4);
+            using (var b = new SolidBrush(c)) g.FillEllipse(b, ball.X - r0, ball.Y - r0, r0 * 2, r0 * 2);
         }
 
         protected override void OnMouseClick(MouseEventArgs e)
         {
+            if (editable && e.Button == MouseButtons.Left && CloseRect.Contains(e.Location)) { HideRequested?.Invoke(); return; }
             int i = StatAt(e.Location);
             if (i >= 0 && e.Button == MouseButtons.Left) stats[i].Click();
             base.OnMouseClick(e);

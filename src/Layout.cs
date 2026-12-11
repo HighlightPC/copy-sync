@@ -14,8 +14,21 @@ namespace RobocopyUI
     // =========================================================================
     internal sealed class TileLayout
     {
-        public const string DefaultOrder = "paths,mode,opt|cmd,run,out";
+        public const string DefaultOrder = "paths,mode,opt|cmd,actions,run,out";
         public const string FillId = "out";
+        /// <summary>Ab 2.1 steht der Fortschritt in der Kopfleiste; die Fortschrittskachel lässt sich zuschalten.</summary>
+        public const string DefaultHidden = "run";
+
+        /// <summary>Bausteine, die sich ausblenden lassen (die Ausgabe bleibt immer).</summary>
+        public static readonly (string id, string name, string desc)[] Hideable =
+        {
+            ("paths", "Quelle und Ziel", "Ordner wählen, tauschen, Laufwerke"),
+            ("mode", "Modus", "Kopieren, Verschieben, Synchronisieren, Abgleichen"),
+            ("opt", "Optionen", "Zeitstempel, Tempo, Filter, Sicherheit"),
+            ("cmd", "Robocopy-Befehl", "Der fertige Befehl zum Kopieren"),
+            ("actions", "Steuerung", "Starten, Testlauf, Vorschau, Pause, Stoppen"),
+            ("run", "Fortschrittskachel", "Tempokurve mit Prognose und sechs Messwerten"),
+        };
 
         private readonly Form form;
         private readonly Dictionary<string, Control> tiles = new Dictionary<string, Control>();
@@ -27,11 +40,20 @@ namespace RobocopyUI
         private Point dragStart;
         private bool dragging, updating;
 
-        public bool Locked;
+        private readonly HashSet<string> hidden = new HashSet<string>();
+        private readonly Dictionary<string, ITileChrome> chrome = new Dictionary<string, ITileChrome>();
+        private bool locked;
+        public bool Locked
+        {
+            get => locked;
+            set { locked = value; foreach (var c in chrome.Values) c.Editable = !value; }
+        }
         public bool Floating { get; private set; }
         public bool MarkerVisible => marker.Visible;
         public event Action Changed;
         public event Action<Point> DetachRequested;
+        /// <summary>Ein Baustein wurde über sein ✕ ausgeblendet.</summary>
+        public event Action<string> HiddenChanged;
 
         public TileLayout(Form form)
         {
@@ -58,6 +80,12 @@ namespace RobocopyUI
         public void Add(string id, Control tile, Control handle, int zone)
         {
             tiles[id] = tile;
+            if (handle is ITileChrome tc && id != FillId)
+            {
+                chrome[id] = tc;
+                tc.Editable = !locked;
+                tc.HideRequested += () => { SetHidden(id, true); HiddenChanged?.Invoke(id); };
+            }
             if (id != FillId) tile.SizeChanged += (s, e) => { for (int i = 0; i < 2; i++) if (cols[i].Contains(id)) UpdateMin(i); };
             handle.MouseDown += (s, e) =>
             {
@@ -94,9 +122,30 @@ namespace RobocopyUI
         // ---------------------------------------------------------------------
         public string Serialize() => string.Join("|", cols.Select(c => string.Join(",", c)));
 
-        public void Load(string order)
+        public void Load(string order, string hiddenIds = null)
         {
             if (!TryParse(order)) TryParse(DefaultOrder);
+            SetHiddenIds(hiddenIds);
+            Apply();
+        }
+
+        public bool IsHidden(string id) => hidden.Contains(id);
+        public string HiddenIds => string.Join(",", Hideable.Select(h => h.id).Where(hidden.Contains));
+
+        private void SetHiddenIds(string ids)
+        {
+            hidden.Clear();
+            foreach (var id in (ids ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()))
+                if (tiles.ContainsKey(id) && id != FillId) hidden.Add(id);
+        }
+
+        /// <summary>Alle ausgeblendeten Bausteine auf einmal setzen (aus den Einstellungen).</summary>
+        public void SetHiddenAll(string ids) { SetHiddenIds(ids); Apply(); }
+
+        public void SetHidden(string id, bool hide)
+        {
+            if (id == FillId || !tiles.ContainsKey(id) || hidden.Contains(id) == hide) return;
+            if (hide) hidden.Add(id); else hidden.Remove(id);
             Apply();
         }
 
@@ -105,6 +154,13 @@ namespace RobocopyUI
             var parts = (order ?? "").Split('|');
             if (parts.Length != 2) return false;
             var lists = parts.Select(p => p.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).ToList()).ToArray();
+            // ältere Anordnungen kennen „actions“ noch nicht: Steuerung vor den Fortschritt setzen
+            if (tiles.ContainsKey("actions") && !lists.Any(l => l.Contains("actions")))
+            {
+                var host = lists.FirstOrDefault(l => l.Contains("run")) ?? lists[1];
+                int at = host.IndexOf("run");
+                host.Insert(at < 0 ? host.Count : at, "actions");
+            }
             var all = lists.SelectMany(x => x).ToList();
             if (all.Count != tiles.Count || all.Distinct().Count() != all.Count || all.Any(id => !tiles.ContainsKey(id))) return false;
             for (int i = 0; i < 2; i++) { cols[i].Clear(); cols[i].AddRange(lists[i]); }
@@ -119,7 +175,7 @@ namespace RobocopyUI
         }
 
         private List<string> Visible(int col, string except = null) =>
-            cols[col].Where(id => id != except && !(Floating && id == FillId)).ToList();
+            cols[col].Where(id => id != except && !hidden.Contains(id) && !(Floating && id == FillId)).ToList();
 
         public void Apply()
         {
@@ -232,9 +288,17 @@ namespace RobocopyUI
         public void Reset()
         {
             TryParse(DefaultOrder);
+            SetHiddenIds(DefaultHidden);
             Apply();
             Changed?.Invoke();
         }
+    }
+
+    /// <summary>Kachel mit eigenem ✕ zum Ausblenden (sichtbar, solange die Kacheln nicht fixiert sind).</summary>
+    internal interface ITileChrome
+    {
+        bool Editable { get; set; }
+        event Action HideRequested;
     }
 
     // =========================================================================
