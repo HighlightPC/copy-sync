@@ -285,10 +285,14 @@ Inside the program you can open it at any time with the <b>F1</b> key.</p></sect
 <div class="box "><p><b class="k">Note:</b> <b>When a drive is plugged in</b> reacts to NTFS drives. If the drive from source or destination is not among them, nothing happens. For sticks with exFAT or FAT use <b>Run › Watch folder</b>.</p></div>
 <p><b>Report by e-mail</b> – proof that the backup ran, e.g. for management or a customer:</p>
 <ol>
-<li>Set up outgoing mail once: <b>Tools › Settings › E-mail › Set up e-mail …</b> Enter your e-mail provider's details (SMTP server, port 587, user, password, sender) and send a <b>test message</b>. The password is kept by the Windows Credential Manager, not by the program. Microsoft 365 and Gmail usually need an app password; port 465 is not supported.</li>
+<li>Set up outgoing mail once: <b>Tools › Settings › E-mail › Set up e-mail …</b> and choose the <b>provider</b> at the top:<ul><li><b>Microsoft 365</b> (also Outlook.com, Hotmail) or <b>Gmail</b> (also Google Workspace): <b>Sign in …</b> opens the provider's sign-in page in the browser – with multi-factor authentication as usual. There you allow sending e-mail. Copy&amp;Sync never sees your password and may only send, not read. Mail is sent from the signed-in account. The permission is stored encrypted in the data folder and only works for your Windows account. No app password is needed; Microsoft is phasing out password sign-in over SMTP for Microsoft 365 from the end of 2026.</li><li><b>SMTP server</b> for all other providers: enter SMTP server, port 587, user, password and sender. The password is kept by the Windows Credential Manager. Port 465 is not supported.</li></ul></li>
+</ol>
+<p>Then send a <b>test message</b>.</p>
+<ol>
 <li>In the task under <b>Notifications › E-mail</b>, choose <b>On error</b> or <b>Always</b> and enter the <b>recipients</b> (separate several with <code>;</code>).</li>
 </ol>
 <p>The subject names the task, the result and the computer; the text lists source, destination, copied files, errors and verification for each job. The report is attached as an HTML file – or as a PDF if the profile saves a PDF report. If sending fails, the reason is in the task's log and in the diagnostic log.</p>
+<div class="box "><p><b class="k">Note:</b> If the task runs under a different Windows account than the one you set up e-mail with, sign in again under that account (or store the password there). With Microsoft 365, an administrator may have to approve the app once for the organisation. If you want to use your own app registration, see <a href="https://github.com/HighlightPC/copy-sync/blob/main/docs/EMAIL-OAUTH.md">EMAIL-OAUTH.md</a>.</p></div>
 <div class="box "><p><b class="k">Tip:</b> The tasks live in the Windows Task Scheduler. The program does not have to be open for them. For network drives, prefer the network path (<code>\\NAS\Backup</code>) over a drive letter (<code>Z:</code>).</p></div><a class="up" href="#top">↑ Back to top</a></section>
 <section><h2 id="netz">Network drive, NAS and administrator</h2>
 <p><b>Network drive or NAS as destination</b></p>

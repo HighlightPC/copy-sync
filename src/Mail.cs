@@ -25,6 +25,10 @@ namespace RobocopyUI
         [DataMember] public string User;             // Anmeldename; leer = ohne Anmeldung
         [DataMember] public string From;             // Absenderadresse
         [DataMember] public string FromName;         // Absendername
+        [DataMember] public string Provider;         // Smtp | Microsoft | Google (moderne Anmeldung, siehe MailOAuth.cs)
+        [DataMember] public string Account;          // angemeldetes Konto bei Microsoft/Google = Absenderadresse
+        [DataMember] public string ClientId;         // eigene App-Registrierung (leer = die von highlight-pc)
+        [DataMember] public string ClientSecret;     // nur Google, bei Desktop-Programmen kein Geheimnis
 
         /// <summary>Name des Eintrags in der Windows-Anmeldeinformationsverwaltung.</summary>
         public const string CredentialName = "E-Mail:SMTP";      // „:“ kommt in Namen von Anmeldeprofilen nicht vor – keine Verwechslung
@@ -33,11 +37,19 @@ namespace RobocopyUI
 
         public MailSettings() { Defaults(); }
         [OnDeserializing] private void OnDeserializing(StreamingContext c) => Defaults();
-        [OnDeserialized] private void OnDeserialized(StreamingContext c) { Server ??= ""; User ??= ""; From ??= ""; FromName ??= ""; }
+        [OnDeserialized] private void OnDeserialized(StreamingContext c) { Server ??= ""; User ??= ""; From ??= ""; FromName ??= ""; Account ??= ""; ClientId ??= ""; ClientSecret ??= "";
+                                                                           if (!OAuthProvider.IsOAuth(Provider)) Provider = OAuthProvider.Smtp; }
 
-        private void Defaults() { Server = ""; Port = 587; StartTls = true; User = ""; From = ""; FromName = "HPC Copy&Sync"; }
+        private void Defaults() { Server = ""; Port = 587; StartTls = true; User = ""; From = ""; FromName = "HPC Copy&Sync";
+                                Provider = OAuthProvider.Smtp; Account = ""; ClientId = ""; ClientSecret = ""; }
 
-        public bool Configured => Server.Trim().Length > 0 && From.Trim().Length > 0;
+        /// <summary>Versand über Microsoft 365 oder Gmail mit Anmeldung im Browser statt über einen SMTP-Server.</summary>
+        public bool IsOAuth => OAuthProvider.IsOAuth(Provider);
+
+        public bool Configured => IsOAuth ? Mailer.IsAddress(Account) : Server.Trim().Length > 0 && From.Trim().Length > 0;
+
+        /// <summary>Absenderadresse: beim SMTP-Server die eingetragene, sonst das angemeldete Konto.</summary>
+        public string SenderAddress => (IsOAuth ? Account : From).Trim();
 
         public static MailSettings Load(string path = null)
         {
@@ -63,6 +75,13 @@ namespace RobocopyUI
         /// <summary>Angaben prüfen; null = in Ordnung, sonst der Grund (für den Dialog).</summary>
         public string Validate()
         {
+            if (IsOAuth)
+            {
+                var p = OAuthProvider.For(this);
+                if (string.IsNullOrEmpty(p?.ClientId)) return "Bitte die App-ID der App-Registrierung angeben.";
+                if (!Mailer.IsAddress(Account)) return $"Bitte zuerst bei {OAuthProvider.DisplayName(Provider)} anmelden.";
+                return null;
+            }
             if (Server.Trim().Length == 0) return "Bitte den SMTP-Server angeben, z. B. smtp.ionos.de.";
             if (Server.Trim().IndexOfAny(new[] { ' ', '/', ':' }) >= 0) return "Der SMTP-Server ist nur der Name, ohne „smtp://“ und ohne Port, z. B. smtp.ionos.de.";
             if (Port < 1 || Port > 65535) return "Der Port muss zwischen 1 und 65535 liegen (meist 587).";
@@ -77,6 +96,9 @@ namespace RobocopyUI
         public const int TimeoutMs = 60_000;
         /// <summary>Größere Anhänge lehnen viele Server ab – der Bericht wird dann nicht angehängt (Hinweis im Text).</summary>
         public const long MaxAttachmentBytes = 15L * 1024 * 1024;
+
+        /// <summary>Größter Anhang für diesen Versandweg (Microsoft Graph nimmt je Aufruf nur rund 4 MB an, Base64 eingerechnet).</summary>
+        public static long AttachmentLimit(MailSettings s) => s.Provider == OAuthProvider.Microsoft ? 2L * 1024 * 1024 : MaxAttachmentBytes;
 
         private static readonly Regex AddressRx = new Regex(@"^[^@\s<>""(),;:]+@[^@\s<>""(),;:]+\.[^@\s<>""(),;:]{2,}$");
 
@@ -149,7 +171,7 @@ namespace RobocopyUI
         {
             var m = new MailMessage
             {
-                From = new MailAddress(s.From.Trim(), string.IsNullOrWhiteSpace(s.FromName) ? "HPC Copy&Sync" : s.FromName.Trim(), Encoding.UTF8),
+                From = new MailAddress(s.SenderAddress, string.IsNullOrWhiteSpace(s.FromName) ? "HPC Copy&Sync" : s.FromName.Trim(), Encoding.UTF8),
                 Subject = subject, SubjectEncoding = Encoding.UTF8,
                 Body = body, BodyEncoding = Encoding.UTF8, IsBodyHtml = false,
             };
@@ -164,6 +186,7 @@ namespace RobocopyUI
         {
             string invalid = s.Validate();
             if (invalid != null) return invalid;
+            if (s.IsOAuth) return OAuth.Send(s, message);
             try
             {
                 try { ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; } catch (Exception dx) { Diag.Ignored(dx); }
@@ -184,7 +207,7 @@ namespace RobocopyUI
             string msg = ex.Message + (string.IsNullOrEmpty(inner) ? "" : " – " + inner);
             if (ex.StatusCode == SmtpStatusCode.MustIssueStartTlsFirst) return msg + "\n" + L.T("Tipp: „Verschlüsselt (STARTTLS)“ einschalten.");
             if ((int)ex.StatusCode == 535 || msg.IndexOf("auth", StringComparison.OrdinalIgnoreCase) >= 0)
-                return msg + "\n" + L.T("Tipp: Benutzername und Kennwort prüfen. Bei Microsoft 365 und Gmail ist meist ein App-Kennwort nötig.");
+                return msg + "\n" + L.T("Tipp: Benutzername und Kennwort prüfen. Bei Microsoft 365 und Gmail besser „Microsoft 365“ bzw. „Gmail“ als Anbieter wählen (Anmeldung im Browser).");
             return msg;
         }
     }

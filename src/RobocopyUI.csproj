@@ -25,6 +25,7 @@
     <Reference Include="System.Runtime.Serialization" />
     <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.Management" />
+    <Reference Include="System.Security" />
   </ItemGroup>
   <ItemGroup>
     <!-- Die automatischen Tests (tests/) dürfen auch interne Klassen prüfen -->

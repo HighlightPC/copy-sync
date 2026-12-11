@@ -386,10 +386,17 @@ Hier können Sie Aufgaben bearbeiten, sofort starten, pausieren, duplizieren und
 
 **Bericht per E-Mail** – als Nachweis, dass die Sicherung gelaufen ist, z. B. für die Geschäftsführung oder einen Kunden:
 
-1. Einmalig den Postausgang einrichten: **Extras › Einstellungen › E-Mail-Versand › E-Mail einrichten …** Dort tragen Sie die Angaben Ihres E-Mail-Anbieters ein (SMTP-Server, Port 587, Benutzer, Kennwort, Absender) und senden eine **Testmail**. Das Kennwort verwahrt die Windows-Anmeldeinformationsverwaltung, nicht das Programm. Bei Microsoft 365 und Gmail brauchen Sie meist ein App-Kennwort; Port 465 wird nicht unterstützt.
+1. Einmalig den Postausgang einrichten: **Extras › Einstellungen › E-Mail-Versand › E-Mail einrichten …** und oben den **Anbieter** wählen:
+   - **Microsoft 365** (auch Outlook.com, Hotmail) oder **Gmail** (auch Google Workspace): **Anmelden …** öffnet die Anmeldeseite des Anbieters im Browser – mit Mehrfaktor-Anmeldung, wie Sie es gewohnt sind. Dort erlauben Sie das Senden von E-Mails. Copy&Sync sieht Ihr Kennwort nie und darf nur senden, nicht lesen. Abgesendet wird vom angemeldeten Konto. Die Freigabe liegt verschlüsselt im Datenordner und gilt nur für Ihr Windows-Konto. Ein App-Kennwort ist nicht nötig; Microsoft schaltet die Anmeldung mit Kennwort per SMTP bei Microsoft 365 ab Ende 2026 schrittweise ab.
+   - **SMTP-Server** für alle anderen Anbieter: SMTP-Server, Port 587, Benutzer, Kennwort und Absender eintragen. Das Kennwort verwahrt die Windows-Anmeldeinformationsverwaltung. Port 465 wird nicht unterstützt.
+
+   Danach eine **Testmail** senden.
 2. In der Aufgabe unter **Meldungen › E-Mail** wählen Sie **Bei Fehler** oder **Immer** und tragen die **Empfänger** ein (mehrere mit `;` getrennt).
 
 Die E-Mail nennt im Betreff Aufgabe, Ergebnis und Rechner, im Text je Auftrag Quelle, Ziel, kopierte Dateien, Fehler und Prüfung. Der Bericht hängt als HTML-Datei an – oder als PDF, wenn das Profil einen PDF-Bericht speichert. Ging das Senden schief, steht der Grund im Protokoll der Aufgabe und im Diagnoseprotokoll.
+
+> [!NOTE]
+> Läuft die Aufgabe unter einem anderen Windows-Konto als dem, unter dem Sie den E-Mail-Versand eingerichtet haben, melden Sie sich unter diesem Konto noch einmal an (bzw. legen dort das Kennwort ab). Bei Microsoft 365 muss ein Administrator die App eventuell einmal für das Unternehmen freigeben. Wer eine eigene App-Registrierung verwenden möchte, findet die Anleitung in [EMAIL-OAUTH.md](https://github.com/HighlightPC/copy-sync/blob/main/docs/EMAIL-OAUTH.md).
 
 > [!TIP]
 > Die Aufgaben liegen in der Windows-Aufgabenplanung. Das Programm muss dafür nicht geöffnet sein. Verwenden Sie für Netzlaufwerke besser den Netzwerkpfad (`\\NAS\Backup`) als einen Laufwerksbuchstaben (`Z:`).

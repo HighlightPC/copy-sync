@@ -66,6 +66,7 @@ The generated HTML files are checked in so that the program can be built without
 | `Prefs.cs`, `AppPaths.cs` | program settings, data folders, portable mode |
 | `Updates.cs` | notice of new versions (GitHub releases API, once a week) |
 | `Mail.cs`, `MailDialog.cs` | report by e-mail after scheduled tasks (SMTP settings, message, sending) |
+| `MailOAuth.cs` | Microsoft 365 / Gmail sign-in (OAuth 2.0 with PKCE, loopback redirect), token store (DPAPI), sending via Graph / Gmail API; app IDs in `OAuthApps` |
 | `Diag.cs` | diagnostic log: errors that are caught and skipped (`catch (Exception dx) { Diag.Ignored(dx); }` instead of an empty `catch { }`) |
 | `Integration.cs`, `ToolDialogs.cs` | Explorer context menu, network logon and other tools |
 

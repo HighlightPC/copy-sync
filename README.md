@@ -23,7 +23,7 @@ Copy&Sync is a friendly graphical front end for `robocopy`, the reliable copy to
 - **Verification** – quick (size and date) or thorough (byte by byte) after copying
 - **Safety net** – keep versions of everything that would be overwritten or deleted
 - **Error list** with reasons, tips and "Retry" for just the failed files
-- **Reports** as PDF or HTML, e.g. as proof for customers – also by e-mail after scheduled tasks
+- **Reports** as PDF or HTML, e.g. as proof for customers – also by e-mail after scheduled tasks (SMTP, or Microsoft 365 and Gmail with browser sign-in)
 - **Profiles, queue and scheduled tasks** – built on the Windows Task Scheduler
 - **Network and NAS friendly** – UNC paths, login profiles for several shares, 2-second tolerance, speed limit, SMB compression
 - **OneDrive aware** – re-checks folder dates in synchronized destinations

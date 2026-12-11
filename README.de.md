@@ -23,7 +23,7 @@ Copy&Sync ist eine leicht bedienbare Oberfläche für `robocopy`, das zuverläss
 - **Prüfung** – schnell (Größe und Datum) oder gründlich (Byte für Byte)
 - **Sicherheitsnetz** – Versionen aufheben statt löschen oder überschreiben
 - **Fehlerliste** mit Grund, Tipp und „Erneut versuchen“ nur für die betroffenen Dateien
-- **Berichte** als PDF oder HTML, z. B. als Nachweis für Kunden – nach geplanten Aufgaben auch per E-Mail
+- **Berichte** als PDF oder HTML, z. B. als Nachweis für Kunden – nach geplanten Aufgaben auch per E-Mail (SMTP oder Microsoft 365 und Gmail mit Anmeldung im Browser)
 - **Profile, Warteschlange und geplante Aufgaben** – über die Windows-Aufgabenplanung
 - **Für Netzwerk und NAS** – UNC-Pfade, Anmeldeprofile für mehrere Freigaben, 2-Sekunden-Toleranz, Tempolimit, SMB-Komprimierung
 - **OneDrive** – kontrolliert das Ordnerdatum in synchronisierten Zielen nach

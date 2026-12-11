@@ -678,7 +678,7 @@ namespace RobocopyUI
             var attach = new List<string>();
             try
             {
-                if (!string.IsNullOrEmpty(lastAutoReport) && File.Exists(lastAutoReport) && new FileInfo(lastAutoReport).Length <= Mailer.MaxAttachmentBytes)
+                if (!string.IsNullOrEmpty(lastAutoReport) && File.Exists(lastAutoReport) && new FileInfo(lastAutoReport).Length <= Mailer.AttachmentLimit(ms))
                     attach.Add(lastAutoReport);
                 else if (recs.Count > 0)
                 {
@@ -687,7 +687,7 @@ namespace RobocopyUI
                     Directory.CreateDirectory(dir);
                     tmp = Path.Combine(dir, $"{started:yyyy-MM-dd_HH-mm} {SafeName(t.Spec.Name)}.html");
                     File.WriteAllText(tmp, ReportBuilder.Html(recs, info), new System.Text.UTF8Encoding(true));
-                    if (new FileInfo(tmp).Length <= Mailer.MaxAttachmentBytes) attach.Add(tmp);
+                    if (new FileInfo(tmp).Length <= Mailer.AttachmentLimit(ms)) attach.Add(tmp);
                     else note = "Der Bericht ist zu groß für den Anhang – er steht im Verlauf der Aufgabe.";
                 }
             }
@@ -698,9 +698,10 @@ namespace RobocopyUI
             string subject = Mailer.Subject(t.Spec.Name, level, cli.DryRun, Environment.MachineName);
             string body = Mailer.Body(t.Spec.Name, summary, res.Worst, started, DateTime.Now - started, recs, Environment.MachineName, AppVer,
                                       note ?? (attach.Count > 0 ? "Der vollständige Bericht ist angehängt." : null));
-            string pass = ms.User.Trim().Length > 0 ? NetLogin.ReadPassword(MailSettings.CredentialName) : null;
+            bool smtpLogin = !ms.IsOAuth && ms.User.Trim().Length > 0;
+            string pass = smtpLogin ? NetLogin.ReadPassword(MailSettings.CredentialName) : null;
             string err;
-            if (ms.User.Trim().Length > 0 && pass == null)
+            if (smtpLogin && pass == null)
                 err = "Kein Kennwort für den E-Mail-Versand abgelegt (Extras › Einstellungen › E-Mail-Versand). Läuft die Aufgabe ohne Anmeldung, " +
                       "muss das Kennwort unter demselben Windows-Konto gespeichert sein.";
             else

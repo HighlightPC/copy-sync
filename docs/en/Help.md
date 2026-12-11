@@ -386,10 +386,17 @@ Here you can edit tasks, start them right away, pause, duplicate and delete them
 
 **Report by e-mail** – proof that the backup ran, e.g. for management or a customer:
 
-1. Set up outgoing mail once: **Tools › Settings › E-mail › Set up e-mail …** Enter your e-mail provider's details (SMTP server, port 587, user, password, sender) and send a **test message**. The password is kept by the Windows Credential Manager, not by the program. Microsoft 365 and Gmail usually need an app password; port 465 is not supported.
+1. Set up outgoing mail once: **Tools › Settings › E-mail › Set up e-mail …** and choose the **provider** at the top:
+   - **Microsoft 365** (also Outlook.com, Hotmail) or **Gmail** (also Google Workspace): **Sign in …** opens the provider's sign-in page in the browser – with multi-factor authentication as usual. There you allow sending e-mail. Copy&Sync never sees your password and may only send, not read. Mail is sent from the signed-in account. The permission is stored encrypted in the data folder and only works for your Windows account. No app password is needed; Microsoft is phasing out password sign-in over SMTP for Microsoft 365 from the end of 2026.
+   - **SMTP server** for all other providers: enter SMTP server, port 587, user, password and sender. The password is kept by the Windows Credential Manager. Port 465 is not supported.
+
+   Then send a **test message**.
 2. In the task under **Notifications › E-mail**, choose **On error** or **Always** and enter the **recipients** (separate several with `;`).
 
 The subject names the task, the result and the computer; the text lists source, destination, copied files, errors and verification for each job. The report is attached as an HTML file – or as a PDF if the profile saves a PDF report. If sending fails, the reason is in the task's log and in the diagnostic log.
+
+> [!NOTE]
+> If the task runs under a different Windows account than the one you set up e-mail with, sign in again under that account (or store the password there). With Microsoft 365, an administrator may have to approve the app once for the organisation. If you want to use your own app registration, see [EMAIL-OAUTH.md](https://github.com/HighlightPC/copy-sync/blob/main/docs/EMAIL-OAUTH.md).
 
 > [!TIP]
 > The tasks live in the Windows Task Scheduler. The program does not have to be open for them. For network drives, prefer the network path (`\\NAS\Backup`) over a drive letter (`Z:`).
