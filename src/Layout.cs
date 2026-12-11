@@ -294,13 +294,6 @@ namespace RobocopyUI
         }
     }
 
-    /// <summary>Kachel mit eigenem ✕ zum Ausblenden (sichtbar, solange die Kacheln nicht fixiert sind).</summary>
-    internal interface ITileChrome
-    {
-        bool Editable { get; set; }
-        event Action HideRequested;
-    }
-
     // =========================================================================
     //  Abgekoppelte Ausgabe als eigenes Fenster
     // =========================================================================

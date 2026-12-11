@@ -290,6 +290,13 @@ namespace RobocopyUI
     // =========================================================================
     //  Karte (weiß, abgerundet, mit Titel)
     // =========================================================================
+    /// <summary>Kachel mit eigenem ✕ zum Ausblenden (sichtbar, solange die Kacheln nicht fixiert sind).</summary>
+    internal interface ITileChrome
+    {
+        bool Editable { get; set; }
+        event Action HideRequested;
+    }
+
     internal sealed class Card : Panel, ITileChrome
     {
         private readonly string title;
