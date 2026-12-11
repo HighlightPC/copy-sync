@@ -428,6 +428,12 @@ Unter **Extras › Anmeldeprofile für Netzlaufwerke** legen Sie für jede Freig
 
 > Windows erlaubt je Server nur eine Anmeldung gleichzeitig. Zwei Profile mit verschiedenen Benutzern für denselben Server lassen sich nicht zugleich verbinden – das Programm bietet dann an, die andere Verbindung zu trennen.
 
+Klappt das Verbinden nicht, prüft das Programm, ob der Server über SMB (Port 445) erreichbar ist, und nennt die Ursache: SMB beim Anbieter nicht eingeschaltet (Hetzner Storage Box: „Samba-Unterstützung“ aktivieren), Port 445 vom Internetanschluss oder einer Firewall gesperrt, falscher Name der Freigabe oder ein Laufwerksbuchstabe, der schon anders belegt ist.
+
+**WebDAV-Laufwerke und große Dateien**
+
+Windows begrenzt bei WebDAV-Laufwerken (`\\server@SSL\DavWWWRoot`) die Dateigröße: in der Voreinstellung auf 50 MB, höchstens auf 4 GB. Größere Dateien scheitern mit **Fehler 223**, auch nach jeder Wiederholung. Das Programm prüft das vor dem Kopieren, nennt Zahl und Umfang der zu großen Dateien und fragt nach. Für Sicherungen mit großen Dateien verbinden Sie die Freigabe besser über SMB (`\\Server\Freigabe`).
+
 **Zugriff verweigert?**
 
 Manche Ordner darf nur ein Administrator lesen. **Datei › Als Administrator neu starten** startet das Programm mit mehr Rechten – Ihre Einstellungen bleiben erhalten. Danach können Sie unter **Optionen › Kopieren** den **Sicherungsmodus** einschalten.

@@ -373,7 +373,13 @@ namespace RobocopyUI
                 rc = await Task.Run(() => { NetLogin.ReleaseServer(p, all); return NetLogin.Connect(p); });
                 Busy(false);
             }
-            if (rc != 0) Warn($"„{p.Name}“ " + L.T("wurde nicht verbunden:") + "\n\n" + NetShare.ErrorText(rc));
+            if (rc != 0)
+            {
+                Busy(true);
+                string why = await Task.Run(() => NetShare.Diagnose(rc, p.Share, p.Letter));     // prüft bei Bedarf Port 445
+                Busy(false);
+                Warn($"„{p.Name}“ " + L.T("wurde nicht verbunden:") + "\n\n" + L.T(why));
+            }
             else log?.Invoke($">>> Anmeldeprofil „{p.Name}“: verbunden ({Where(p)})");
             await Refresh(p.Name);
         }

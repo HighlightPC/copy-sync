@@ -859,6 +859,42 @@ namespace RobocopyUI
                     else Log("Analyse nicht auswertbar – Fortschritt wird ohne Prozentangabe angezeigt.");
                 }
 
+                // 2b) WebDAV-Laufwerk: Windows begrenzt dort die Dateigröße – vorab sagen, statt 13-mal Fehler 223 abzuwarten
+                bool davSrc = false, davDst = false;
+                if (!dryRun) (davSrc, davDst) = await Task.Run(() => (WebDav.IsDav(src), WebDav.IsDav(dst)));
+                if (davSrc || davDst)
+                {
+                    long davLimit = WebDav.Limit();
+                    phase = Phase.Scan;
+                    SetStatus("WebDAV-Laufwerk: Dateigrößen werden geprüft …");
+                    var dl = new List<string>();
+                    var dsp = scanProgress = new ScanProgress();
+                    int dc = await RunRobocopy(WebDav.OversizeArgs(s, davLimit), l => { if (!dsp.Feed(l)) lock (dl) dl.Add(l); });
+                    if (stopRequested)
+                    {
+                        Log(">>> Abgebrochen.");
+                        statusText = "Abgebrochen."; color = Theme.Warning;
+                        return;
+                    }
+                    var big = RoboSummary.Parse(dl);
+                    string which = davSrc && davDst ? "Quelle und Ziel sind WebDAV-Laufwerke" : davSrc ? "Die Quelle ist ein WebDAV-Laufwerk" : "Das Ziel ist ein WebDAV-Laufwerk";
+                    if (big.Valid && dc < 16 && big.FilesCopied > 0)
+                    {
+                        string what = $"{which}: {Pl(big.FilesCopied, "Datei ist", "Dateien sind")} größer als {Fmt.Bytes(davLimit)} ({Fmt.Bytes(big.BytesCopied)} insgesamt) und lassen sich so nicht kopieren.";
+                        Log(">>> WARNUNG: " + what);
+                        Log("    " + WebDav.Advice(davLimit));
+                        if (!(Unattended && !interactiveRun) &&
+                            Msg(what + "\n\n" + WebDav.Advice(davLimit) + "\n\nTrotzdem starten? Die kleineren Dateien werden kopiert, die zu großen als Fehler gemeldet.",
+                                MessageBoxIcon.Warning, MessageBoxButtons.YesNo, MessageBoxDefaultButton.Button2, "WebDAV: Dateien zu groß") != DialogResult.Yes)
+                        {
+                            Log(">>> Nicht gestartet – es wurde nichts kopiert.");
+                            statusText = "Nicht gestartet – Dateien zu groß für das WebDAV-Laufwerk."; color = Theme.Warning;
+                            return;
+                        }
+                    }
+                    else Log($"{which} – Windows erlaubt dort höchstens {Fmt.Bytes(davLimit)} je Datei. Keine der Dateien ist größer.");
+                }
+
                 // 3) Robocopy
                 if (!dryRun && !await EnsureGuard(null)) return;
                 if (!await FinishCollect()) return;
@@ -895,7 +931,8 @@ namespace RobocopyUI
                 tr.Finish();
                 sum = RoboSummary.Parse(tr.Tail());
                 if (dryRun) GuardOk(sum);
-                if (!dryRun) AddFailures(fc.Finish(), s0);
+                var failed = fc.Finish();
+                if (!dryRun) AddFailures(failed, s0);
 
                 Log();
                 if (stopRequested)
@@ -918,6 +955,14 @@ namespace RobocopyUI
                                      : s.Mode == "Mirror" && wouldDelete > 0 ? ", " + Pl(wouldDelete, "Datei würde", "Dateien würden") + " im Ziel gelöscht" : "") + ".";
                     }
                     if (code >= 8 || code < 0) color = Theme.Error;
+                    int tooBig = failed.Count(f => f.Code == 223);
+                    if (tooBig > 0)
+                    {
+                        Log($">>> Fehler 223 bei {Pl(tooBig, "Datei", "Dateien")}: Die Datei ist für das Laufwerk zu groß. Erneut versuchen hilft hier nicht.");
+                        Log("    " + (davSrc || davDst || failed.Any(f => f.Code == 223 && WebDav.IsDavUnc(f.Path))
+                            ? WebDav.Advice(WebDav.Limit())
+                            : "Häufigste Ursache ist ein WebDAV-Laufwerk (Windows begrenzt dort die Dateigröße, meist auf 50 MB, höchstens 4 GB) – dann die Freigabe über SMB verbinden. Bei FAT32-Datenträgern liegt die Grenze bei 4 GB je Datei."));
+                    }
                 }
 
                 // 4) Ordner-Zeitstempel im Ziel wiederherstellen
@@ -942,7 +987,7 @@ namespace RobocopyUI
                     else if (s.SummaryOnly) { verifySkip = "übersprungen – „Nur Zusammenfassung“ war aktiv."; Log(">>> Keine Prüfung: „Nur Zusammenfassung“ ist aktiv, daher fehlt die Dateiliste."); }
                     else
                     {
-                        var list = tr.CopiedSnapshot();
+                        var list = RunTracker.ForVerify(tr.CopiedSnapshot(), failed, out int notCopied);
                         bool content = s.Verify == "Content";
                         double tol = s.FFT ? 2.0 : 1.0;
                         bool dstFlag = s.DST;
@@ -954,6 +999,8 @@ namespace RobocopyUI
                         Log($">>> Prüfung ({(content ? "Inhalt Byte für Byte" : "Größe und Zeitstempel")}): {ver.Ok:N0} in Ordnung, {Pl(ver.Problems, "Abweichung", "Abweichungen")}" +
                             (stopRequested ? " – abgebrochen" : ""));
                         foreach (var m in ver.Messages) Log("    " + m);
+                        if (notCopied > 0)
+                            Log($"    Nicht geprüft: {Pl(notCopied, "Datei", "Dateien")}, die robocopy nicht kopieren konnte – sie stehen oben als Fehler und in der Fehlerliste.");
                         AddFailures(ver.Failed.Select(f => new FailedItem
                         {
                             Kind = "Prüfung", Rel = f.Rel, Path = Robo.JoinRel(dst, f.Rel), Reason = f.Text, Action = "Prüfung"

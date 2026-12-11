@@ -428,6 +428,12 @@ Under **Tools › Login profiles for network drives** you create one profile per
 
 > Windows allows only one login per server at a time. Two profiles with different users for the same server cannot be connected at the same time – the program then offers to disconnect the other connection.
 
+If connecting fails, the program checks whether the server can be reached via SMB (port 445) and names the cause: SMB not enabled at the provider (Hetzner Storage Box: enable "Samba support"), port 445 blocked by the internet connection or a firewall, a wrong share name, or a drive letter that is already in use.
+
+**WebDAV drives and large files**
+
+On WebDAV drives (`\\server@SSL\DavWWWRoot`) Windows limits the file size: 50 MB by default, 4 GB at most. Larger files fail with **error 223**, also after every retry. The program checks this before copying, tells you how many files are too large and asks. For backups with large files, connect the share via SMB (`\\Server\Share`) instead.
+
 **Access denied?**
 
 Some folders may only be read by an administrator. **File › Restart as administrator** starts the program with more rights – your settings are kept. After that you can switch on **Backup mode** under **Options › Copy**.

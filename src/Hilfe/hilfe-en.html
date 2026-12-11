@@ -314,6 +314,9 @@ Inside the program you can open it at any time with the <b>F1</b> key.</p></sect
 <li>The password is kept by Windows in the Credential Manager. The program does not write it to any file of its own.</li>
 </ul>
 <div class="box "><p><b class="k">Note:</b> Windows allows only one login per server at a time. Two profiles with different users for the same server cannot be connected at the same time – the program then offers to disconnect the other connection.</p></div>
+<p>If connecting fails, the program checks whether the server can be reached via SMB (port 445) and names the cause: SMB not enabled at the provider (Hetzner Storage Box: enable "Samba support"), port 445 blocked by the internet connection or a firewall, a wrong share name, or a drive letter that is already in use.</p>
+<p><b>WebDAV drives and large files</b></p>
+<p>On WebDAV drives (<code>\\server@SSL\DavWWWRoot</code>) Windows limits the file size: 50 MB by default, 4 GB at most. Larger files fail with <b>error 223</b>, also after every retry. The program checks this before copying, tells you how many files are too large and asks. For backups with large files, connect the share via SMB (<code>\\Server\Share</code>) instead.</p>
 <p><b>Access denied?</b></p>
 <p>Some folders may only be read by an administrator. <b>File › Restart as administrator</b> starts the program with more rights – your settings are kept. After that you can switch on <b>Backup mode</b> under <b>Options › Copy</b>.</p>
 <p>To <b>always</b> start the program with administrator rights, switch on <b>Tools › Settings › General › Always start as administrator</b> (or choose it at the end of the setup). Windows then asks for confirmation at every start. Scheduled tasks and command-line runs are not affected. While the program runs as administrator, <b>Administrator</b> is shown in the title bar, in the header next to the version number and in the status bar.</p>

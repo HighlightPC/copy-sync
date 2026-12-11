@@ -288,6 +288,65 @@ namespace RobocopyUI
     }
 
     // =========================================================================
+    //  WebDAV-Laufwerke: Windows (Dienst „WebClient“) begrenzt dort die Dateigröße – größere Dateien scheitern mit Fehler 223
+    // =========================================================================
+    public static class WebDav
+    {
+        public const long DefaultLimit = 50000000;           // Vorgabe von Windows: 50 MB
+        public const long MaxLimit = 4294967295;             // mehr lässt der Dienst nicht zu (4 GB)
+
+        /// <summary>true für Pfade, die Windows über WebDAV anspricht: „\\server@SSL\DavWWWRoot\…“, „\\server@8080\…“.</summary>
+        public static bool IsDavUnc(string unc)
+        {
+            var m = Regex.Match(unc ?? "", @"^\\\\([^\\/]+)([\\/]([^\\/]+))?");
+            if (!m.Success) return false;
+            string host = m.Groups[1].Value, share = m.Groups[3].Value;
+            return host.IndexOf("@SSL", StringComparison.OrdinalIgnoreCase) >= 0 || Regex.IsMatch(host, @"@\d+$")
+                || share.Equals("DavWWWRoot", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>Wie <see cref="IsDavUnc"/>, löst aber vorher den Laufwerksbuchstaben auf (Z: → \\server@SSL\DavWWWRoot).</summary>
+        public static bool IsDav(string path)
+        {
+            try { return IsDavUnc(NetShare.ToUnc(path)); } catch (Exception dx) { Diag.Ignored(dx); return false; }
+        }
+
+        /// <summary>Grenze aus der Registry (FileSizeLimitInBytes), sonst die Vorgabe von Windows.</summary>
+        public static long Limit()
+        {
+            try
+            {
+                using (var key = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\WebClient\Parameters"))
+                    return LimitFrom(key?.GetValue("FileSizeLimitInBytes"));
+            }
+            catch (Exception dx) { Diag.Ignored(dx); return DefaultLimit; }
+        }
+
+        /// <summary>Der Wert ist ein DWORD – .NET liefert ihn als int, ab 2 GB also negativ.</summary>
+        public static long LimitFrom(object value)
+        {
+            long v = value is int i ? (uint)i : value is long l ? l : 0;
+            return v <= 0 ? DefaultLimit : Math.Min(v, MaxLimit);
+        }
+
+        /// <summary>Analyse nur der Dateien über der Grenze: wie die normale Analyse, mit /MIN.</summary>
+        public static List<string> OversizeArgs(Settings s, long limit)
+        {
+            var a = Robo.BuildScanArgs(s);
+            long min = limit + 1;
+            foreach (var x in a)
+                if (x.StartsWith("/MIN:", StringComparison.OrdinalIgnoreCase) && long.TryParse(x.Substring(5), out long own)) min = Math.Max(min, own);
+            a.RemoveAll(x => x.StartsWith("/MIN:", StringComparison.OrdinalIgnoreCase));
+            a.Add("/MIN:" + min);
+            return a;
+        }
+
+        public static string Advice(long limit) =>
+            $"Windows begrenzt bei WebDAV-Laufwerken die Dateigröße – hier auf {Fmt.Bytes(limit)} (Dienst „WebClient“, Wert FileSizeLimitInBytes, höchstens 4 GB). " +
+            "Größere Dateien scheitern mit Fehler 223, auch nach Wiederholungen. Empfehlung: die Freigabe über SMB verbinden (\\\\Server\\Freigabe) statt über WebDAV.";
+    }
+
+    // =========================================================================
     //  Anmeldung an Netzwerkfreigaben (neu in 1.4)
     // =========================================================================
     public static class NetShare
@@ -465,6 +524,74 @@ namespace RobocopyUI
         {
             try { return WNetAddConnection2(new NETRESOURCE { lpRemoteName = share }, password, string.IsNullOrWhiteSpace(user) ? null : user.Trim(), 0); }
             catch (Exception) { return -1; }    // z. B. nicht unter Windows
+        }
+
+        /// <summary>Ist der Server über SMB (TCP 445) erreichbar? null = nicht feststellbar (Name nicht auflösbar o. ä.).</summary>
+        public static bool? SmbReachable(string server, int timeoutMs = 3000)
+        {
+            if (TestMode || string.IsNullOrWhiteSpace(server)) return null;
+            try
+            {
+                using (var c = new System.Net.Sockets.TcpClient())
+                {
+                    var ar = c.BeginConnect(server, 445, null, null);
+                    if (!ar.AsyncWaitHandle.WaitOne(timeoutMs)) return false;
+                    c.EndConnect(ar);
+                    return true;
+                }
+            }
+            catch (System.Net.Sockets.SocketException ex)
+            {
+                return ex.SocketErrorCode == System.Net.Sockets.SocketError.HostNotFound || ex.SocketErrorCode == System.Net.Sockets.SocketError.NoData ? (bool?)null : false;
+            }
+            catch (Exception dx) { Diag.Ignored(dx); return null; }
+        }
+
+        /// <summary>Fehler beim Verbinden prüfen (Port 445, belegter Laufwerksbuchstabe) und so erklären, dass klar ist, woran es liegt.</summary>
+        public static string Diagnose(int code, string share, string letter)
+        {
+            if (code != 53 && code != 67 && code != 85 && code != 1202) return ErrorText(code);
+            string server = Regex.Match(share ?? "", @"^\\\\([^\\/]+)").Groups[1].Value;
+            string letterTarget = null;
+            if (!string.IsNullOrEmpty(letter))
+                try { string u = ToUnc(letter + "\\"); if (u.StartsWith("\\\\")) letterTarget = u.TrimEnd('\\'); } catch (Exception dx) { Diag.Ignored(dx); }
+            return Explain(code, share, letter, code == 53 || code == 67 ? SmbReachable(server) : null, letterTarget);
+        }
+
+        /// <summary>Text zu <see cref="Diagnose"/> – ohne Netzwerkzugriff, damit er sich prüfen lässt.</summary>
+        public static string Explain(int code, string share, string letter, bool? smbOpen, string letterTarget)
+        {
+            var m = Regex.Match(share ?? "", @"^\\\\([^\\/]+)[\\/]*([^\\/]*)");
+            string server = m.Groups[1].Value, name = m.Groups[2].Value;
+            bool storageBox = server.EndsWith(".your-storagebox.de", StringComparison.OrdinalIgnoreCase);
+            var lines = new List<string>();
+            if ((code == 53 || code == 67) && smbOpen == false)
+            {
+                lines.Add($"Der Server {server} ist über SMB (Port 445) nicht erreichbar.");
+                lines.Add("");
+                lines.Add("Mögliche Ursachen:");
+                lines.Add(storageBox
+                    ? "• SMB ist bei der Storage Box nicht eingeschaltet – in der Hetzner-Verwaltung der Storage Box „Samba-Unterstützung“ aktivieren."
+                    : "• SMB ist auf dem Server oder beim Anbieter nicht eingeschaltet.");
+                lines.Add("• Der Internetanschluss, der Router oder eine Firewall sperrt Port 445 – viele Anbieter lassen SMB ins Internet nicht zu.");
+                if (code == 67) { lines.Add(""); lines.Add("Windows meldet dabei „Freigabe nicht gefunden“ (Fehler 67), weil es ersatzweise WebDAV versucht hat."); }
+            }
+            else if (code == 67)
+            {
+                lines.Add(smbOpen == true
+                    ? $"Der Server {server} antwortet über SMB, kennt aber keine Freigabe „{name}“. Bitte den Namen der Freigabe prüfen."
+                    : $"Die Freigabe „{name}“ gibt es auf dem Server {server} nicht. Bitte den Namen prüfen.");
+                if (storageBox) { lines.Add(""); lines.Add("Hetzner Storage Box: Die Freigabe des Hauptkontos heißt „backup“, die eines Unterkontos wie dessen Benutzername (z. B. u12345-sub1)."); }
+            }
+            else lines.Add(ErrorText(code));
+            if (!string.IsNullOrEmpty(letterTarget) && !string.Equals(letterTarget, (share ?? "").TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+            {
+                lines.Add("");
+                lines.Add(WebDav.IsDavUnc(letterTarget)
+                    ? $"Laufwerk {letter} ist bereits über WebDAV verbunden ({letterTarget}). Diese Verbindung zuerst trennen oder im Profil einen anderen Buchstaben wählen."
+                    : $"Laufwerk {letter} ist bereits belegt ({letterTarget}). Diese Verbindung zuerst trennen oder im Profil einen anderen Buchstaben wählen.");
+            }
+            return string.Join("\n", lines);
         }
 
         public static string ErrorText(int code)

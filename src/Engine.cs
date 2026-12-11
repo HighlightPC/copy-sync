@@ -164,6 +164,7 @@ namespace RobocopyUI
                     if (Errors.Count < 200) Errors.Add(line.Trim());
                     // Fehler mitten in einer Datei (ohne /MT): Sie beginnt beim nächsten Versuch von vorn
                     if (LinesBeforeCopy && curSize > 0 && curPct < 100) { curError = true; curPct = -1; }
+                    if (!LinesBeforeCopy) DropFailedAttempt(line);
                     retryReset = true;
                     return;
                 }
@@ -171,7 +172,8 @@ namespace RobocopyUI
 
                 var parts = line.Split('\t').Select(p => p.Trim()).Where(p => p.Length > 0).ToArray();
                 if (parts.Length < 2) return;
-                string last = parts[parts.Length - 1];
+                // Mit /MT hängt robocopy bei einem neuen Versuch „ Wiederholung...“ an die Dateizeile – das gehört nicht zum Namen
+                string last = RetrySuffix.Replace(parts[parts.Length - 1], "");
 
                 // Ordnerzeile:  "<Klasse> <Anzahl>\t<Pfad>\"
                 if (last.EndsWith("\\") || last.EndsWith("/"))
@@ -191,6 +193,29 @@ namespace RobocopyUI
                 string full = IsRooted(last) ? last : currentDir + last;
                 string rel = RelativeToSource(full);
                 if (rel != null && Copied.Count < 2_000_000) Copied.Add(new CopiedFile { Rel = rel, Size = size });
+            }
+        }
+
+        private static readonly Regex RetrySuffix = new Regex(@"\s+(Wiederholung|Retrying)\s*\.\.\.\s*$", RegexOptions.IgnoreCase);
+
+        /// <summary>
+        /// Mit /MT nennt robocopy eine Datei bei jedem Versuch erneut und meldet danach den Fehler. Der gescheiterte Versuch
+        /// kommt wieder aus der Zählung – sonst stünde eine Datei bei drei Wiederholungen viermal in der Liste der kopierten Dateien.
+        /// Gelingt ein späterer Versuch, zählt dessen Zeile.
+        /// </summary>
+        private void DropFailedAttempt(string errorLine)
+        {
+            var err = FailureCollector.ParseErrorLine(errorLine);
+            if (err == null || err.IsDir || err.Path.Length == 0) return;
+            string rel = RelativeToSource(err.Path);
+            if (rel == null) return;
+            for (int i = Copied.Count - 1, seen = 0; i >= 0 && seen < 4096; i--, seen++)
+            {
+                if (!string.Equals(Copied[i].Rel, rel, StringComparison.OrdinalIgnoreCase)) continue;
+                DoneFiles = Math.Max(0, DoneFiles - 1);
+                DoneBytes = Math.Max(0, DoneBytes - Copied[i].Size);
+                Copied.RemoveAt(i);
+                return;
             }
         }
 
@@ -285,6 +310,25 @@ namespace RobocopyUI
         }
 
         public List<CopiedFile> CopiedSnapshot() { lock (sync) return Copied.ToList(); }
+
+        /// <summary>
+        /// Dateien für die Prüfung nach dem Kopieren: jede nur einmal, und ohne die, die robocopy endgültig nicht kopieren konnte –
+        /// die stehen schon als Fehler in der Liste und würden sonst zusätzlich als „fehlt im Ziel“ gemeldet.
+        /// </summary>
+        public static List<CopiedFile> ForVerify(IEnumerable<CopiedFile> copied, IEnumerable<FailedItem> failed, out int skipped)
+        {
+            var bad = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (failed != null) foreach (var f in failed) if (!f.IsDir && !string.IsNullOrEmpty(f.Rel)) bad.Add(f.Rel);
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var list = new List<CopiedFile>();
+            skipped = 0;
+            foreach (var c in copied)
+            {
+                if (bad.Contains(c.Rel)) { if (seen.Add(c.Rel)) skipped++; continue; }
+                if (seen.Add(c.Rel)) list.Add(c);
+            }
+            return list;
+        }
         /// <summary>Nur der Anfang der Liste (für den Bericht) und die Gesamtzahl – die ganze Liste kann danach freigegeben werden.</summary>
         public (List<CopiedFile> head, int count) CopiedHead(int max) { lock (sync) return (Copied.Take(max).ToList(), Math.Max(copiedCount, Copied.Count)); }
         private int copiedCount;

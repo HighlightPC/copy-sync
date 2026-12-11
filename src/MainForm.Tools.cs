@@ -172,12 +172,20 @@ namespace RobocopyUI
                     else if (r.via != null) Log($">>> Verbunden mit {root.TrimEnd('\\')} (Anmeldeprofil „{r.via}“).");
                     continue;
                 }
-                if (!string.IsNullOrEmpty(r.via)) Log($">>> Anmeldeprofil „{r.via}“ nicht verbunden – " + L.T(NetShare.ErrorText(r.code)));
+                if (!string.IsNullOrEmpty(r.via))
+                {
+                    string why = await Task.Run(() => NetShare.Diagnose(r.code, prof.Share, prof.Letter));
+                    Log($">>> Anmeldeprofil „{r.via}“ nicht verbunden – " + OneLine(why));
+                }
                 if (!interactive || share == null) continue;
                 if (!LoginTo(share, r.code == 53 || r.code == 67 ? NetShare.ErrorText(r.code) : null)) return false;
             }
             return true;
         }
+
+        /// <summary>Mehrzeilige Erklärung für eine Zeile der Ausgabe.</summary>
+        private static string OneLine(string text) =>
+            string.Join(" ", (text ?? "").Split('\n').Select(x => L.T(x.Trim())).Where(x => x.Length > 0));
 
         /// <summary>Extras › Anmeldeprofile für Netzlaufwerke.</summary>
         private void ShowNetProfiles()
@@ -198,7 +206,12 @@ namespace RobocopyUI
                 if (r.done) continue;
                 string where = p.Letter.Length > 0 ? p.Letter + " → " + p.Share : p.Share;
                 if (r.code == 0) Log($">>> Anmeldeprofil „{p.Name}“: verbunden ({where})");
-                else Log($">>> Anmeldeprofil „{p.Name}“ nicht verbunden – " + L.T(NetShare.ErrorText(r.code)));
+                else
+                {
+                    string why = await Task.Run(() => NetShare.Diagnose(r.code, p.Share, p.Letter));
+                    if (IsDisposed) return;
+                    Log($">>> Anmeldeprofil „{p.Name}“ nicht verbunden – " + OneLine(why));
+                }
             }
         }
 
