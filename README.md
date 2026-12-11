@@ -100,6 +100,7 @@ Details, requirements and how the help is generated: [docs/BUILD.md](docs/BUILD.
 | `setup/` | the installer (embeds the program) |
 | `docs/` | help in German and English, screenshots, developer notes |
 | `tests/` | automated tests (`tools/run_tests.sh`) |
+| `winget/` | package for the Windows package manager winget |
 | `tools/` | scripts: build the help, run the tests, build a release |
 
 ## Project status

@@ -126,3 +126,4 @@ Releases are published by GitHub Actions on `main`:
 2. Add the German release notes as `docs/release-notes/Neu-in-<version>.txt`.
 3. Run `tools/run_tests.sh` – it also checks that the version number is the same everywhere.
 4. Merge into `main`. The build then creates the tag `v<version>` and publishes the release with setup, portable ZIP, `SHA256SUMS.txt` and the release notes (`tools/publish_release.sh`). Without the release notes file nothing is published.
+5. winget: after the release is published, run `python3 tools/winget_manifest.py` and submit the new manifests (see [winget/README.md](../winget/README.md), German).

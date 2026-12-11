@@ -100,6 +100,7 @@ Voraussetzungen und Einzelheiten: [docs/BUILD.md](docs/BUILD.md).
 | `setup/` | das Setup (enthält das Programm) |
 | `docs/` | Hilfe in Deutsch und Englisch, Bilder, Hinweise für Entwickler |
 | `tests/` | automatische Tests (`tools/run_tests.sh`) |
+| `winget/` | Paket für den Windows-Paketmanager winget |
 | `tools/` | Skripte: Hilfe bauen, Tests starten, Veröffentlichung bauen |
 
 ## Stand des Projekts
