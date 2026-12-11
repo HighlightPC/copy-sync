@@ -345,7 +345,6 @@ namespace RobocopyUI
             return a;
         }
 
-        /// <summary>Schnelle Vorab-Analyse: nur auflisten (/L), nur Zusammenfassung, exakte Bytes, ohne Protokoll und Zeitfenster.</summary>
         /// <summary>Kennt dieses robocopy die Drosselung /IoRate (Windows 11, Server 2022)? Sonst wird das Limit über /IPG angenähert.</summary>
         public static bool IoRateSupported
         {
@@ -378,6 +377,7 @@ namespace RobocopyUI
         /// <summary>Pause zwischen den 64-KB-Blöcken (/IPG in ms), die ungefähr dieses Tempo ergibt – für robocopy ohne /IoRate.</summary>
         public static int IpgForRate(int rateMB) => Math.Max(1, (int)Math.Round(62.5 / Math.Max(1, rateMB)));
 
+        /// <summary>Schnelle Vorab-Analyse: nur auflisten (/L), Ordnerzeilen und Zusammenfassung, exakte Bytes, ohne Protokoll und Zeitfenster.</summary>
         public static List<string> BuildScanArgs(Settings s)
         {
             var a = BuildArgs(s, true);
@@ -388,7 +388,8 @@ namespace RobocopyUI
                     || u == "/NP" || u == "/NFL" || u == "/NDL" || u == "/NJH" || u == "/NJS" || u == "/BYTES" || u == "/V" || u == "/ETA";
             });
             if (s.Threads <= 0 || s.Throttled) a.Add("/MT:8");
-            a.AddRange(new[] { "/NFL", "/NDL", "/NJH", "/NP", "/BYTES" });
+            // Ordnerzeilen bleiben an (kein /NDL): Sie nennen je Ordner die Zahl der Dateien – daraus entsteht der Zwischenstand
+            a.AddRange(new[] { "/NFL", "/NJH", "/NP", "/BYTES" });
             return a;
         }
 

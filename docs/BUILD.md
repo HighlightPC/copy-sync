@@ -104,7 +104,13 @@ The tests use recorded robocopy output. Before a release, please check at least:
 2. that file and folder dates in the destination match the source,
 3. the installer: install, update over an older version, uninstall,
 4. the portable version: nothing is written outside the program folder,
-5. both languages and light/dark mode.
+5. both languages and light/dark mode,
+6. the progress display (a core feature) – percent, amount and remaining time must move steadily and never run ahead:
+   - one large file (several GB) with the default settings (copied without `/MT`, percent within the file),
+   - many small files with `/MT` (default),
+   - a copy to a NAS or network share,
+   - a retry: pull the network cable or lock a file (e.g. open a `.pst` in Outlook) during the copy – the display must pause, not jump ahead,
+   - the analysis of a large folder: it shows how many folders and files it has scanned so far.
 
 Useful for automated checks: the environment variable `HPC_COPYSYNC_HELP_NOOPEN=1` prevents the help from opening a browser.
 

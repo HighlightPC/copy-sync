@@ -3,6 +3,15 @@
 All notable changes to HPC Copy&Sync. The newest version comes first.
 The German release notes with all details ship with every release (`Neu-in-x.y.z.txt`).
 
+## Unreleased
+
+### Fixed
+- **Progress after a retry:** when robocopy copies a file again after an error (e.g. a network interruption), the bytes of the failed attempt no longer count. Before, percent and remaining time could run ahead. A file that fails after all retries no longer counts as copied during the run. The display never runs backwards.
+
+### Added
+- **The analysis before the copy shows how far it is:** "1,234 folders, 56,789 files scanned" – on large NAS folders it no longer looks as if the program hangs.
+- **Automated tests** for reading robocopy's output, the progress display, the delete guard, two-way sync, the command line and the version number (`tools/run_tests.sh`); they run for every change on GitHub.
+
 ## 2.0.1
 
 ### Fixed
