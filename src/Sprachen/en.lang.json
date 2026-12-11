@@ -1718,6 +1718,7 @@
   "Die Freigabe „{0}“ gibt es auf dem Server {1} nicht. Bitte den Namen prüfen.": "The share “{0}” does not exist on the server {1}. Please check the name.",
   "Hetzner Storage Box: Die Freigabe des Hauptkontos heißt „backup“, die eines Unterkontos wie dessen Benutzername (z. B. u12345-sub1).": "Hetzner Storage Box: the share of the main account is called “backup”, that of a sub-account like its user name (e.g. u12345-sub1).",
   "Laufwerk {0} ist bereits über WebDAV verbunden ({1}). Diese Verbindung zuerst trennen oder im Profil einen anderen Buchstaben wählen.": "Drive {0} is already connected via WebDAV ({1}). Disconnect it first or choose another letter in the profile.",
-  "Laufwerk {0} ist bereits belegt ({1}). Diese Verbindung zuerst trennen oder im Profil einen anderen Buchstaben wählen.": "Drive {0} is already in use ({1}). Disconnect it first or choose another letter in the profile."
+  "Laufwerk {0} ist bereits belegt ({1}). Diese Verbindung zuerst trennen oder im Profil einen anderen Buchstaben wählen.": "Drive {0} is already in use ({1}). Disconnect it first or choose another letter in the profile.",
+  "{0} nur im Ziel vorhanden (bleiben erhalten)": "{0} only in the destination (kept)"
  }
 }

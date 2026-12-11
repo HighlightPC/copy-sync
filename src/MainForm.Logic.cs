@@ -162,6 +162,8 @@ namespace RobocopyUI
         // =====================================================================
         /// <summary>Thread-sicher: Zeile in die Ausgabe schreiben (wird vom Timer übernommen).</summary>
         private void Log(string line = "") => outQueue.Enqueue(line);
+        /// <summary>Löscht der laufende Auftrag im Ziel (Synchronisieren, /MIR, /PURGE)? Nur dann heißt „*EXTRA“ gelöscht.</summary>
+        private bool runPurges;
 
 
 
@@ -310,7 +312,7 @@ namespace RobocopyUI
                     if (rate > 0 && !runDry) parts.Add(Fmt.Bytes((long)rate) + "/s");
                     if (t.HasTotals && rate > 0 && !runDry && t.TotalBytes > bytes && active.TotalSeconds > 4)
                         parts.Add("Restzeit ca. " + Fmt.Duration(TimeSpan.FromSeconds((t.TotalBytes - bytes) / rate)));
-                    if (extras > 0) parts.Add($"{extras:N0} {(runDry ? "würden gelöscht" : "im Ziel gelöscht")}");
+                    if (extras > 0) parts.Add(RunTracker.ExtrasText(extras, runPurges, runDry));
                     if (errors > 0) parts.Add($"{errors:N0} Fehler");
                     parts.Add(run);
                     string title = paused ? "Angehalten – Fortsetzen mit F8" : runDry ? "Testlauf läuft …" : runModeName + " läuft …";
@@ -321,7 +323,7 @@ namespace RobocopyUI
                     {
                         // Tempokurve: Prozent, Tempo und Restzeit wie bisher, dazu das Tempo der letzten Sekunden
                         var extra = new List<string>();
-                        if (extras > 0) extra.Add($"{extras:N0} im Ziel gelöscht");
+                        if (extras > 0) extra.Add(RunTracker.ExtrasText(extras, runPurges, false));
                         if (errors > 0) extra.Add($"{errors:N0} Fehler");
                         if (rate > 0) extra.Add("Ø " + Fmt.Bytes((long)rate) + "/s " + L.T("seit Start"));
                         string lb = jobLabel ?? "";
@@ -725,6 +727,7 @@ namespace RobocopyUI
 
                 // Löschbremse: bevor im Ziel etwas gelöscht wird, prüfen, ob auffällig viel wegfiele
                 bool purges = Robo.PurgesDestination(s), guardDone = false;
+                runPurges = purges;
                 bool GuardOk(RoboSummary x)
                 {
                     if (guardDone || !purges || !s.DeleteGuard || x == null || !x.Valid) return true;

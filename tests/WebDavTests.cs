@@ -110,6 +110,24 @@ namespace RobocopyUI.Tests
         }
 
         [Test]
+        public static void Kopieren_loescht_nie_und_sagt_das_auch_nicht()
+        {
+            // Praxisfall: Im Modus Kopieren stand „30 im Ziel gelöscht“ – robocopy hatte 30 Dateien nur gemeldet (*EXTRA), nicht gelöscht
+            var s = new Settings();
+            s.SetDefaults();
+            s.Source = @"Z:\Quelle"; s.Destination = @"S:\"; s.Mode = "Copy";
+            var args = Robo.BuildArgs(s, false);
+            Assert.False(args.Any(x => x.ToUpperInvariant() == "/MIR" || x.ToUpperInvariant() == "/PURGE" || x.ToUpperInvariant().StartsWith("/MOV")), "Kopieren enthält keinen löschenden Schalter");
+            Assert.False(Robo.PurgesDestination(s));
+            string text = RunTracker.ExtrasText(30, Robo.PurgesDestination(s), false);
+            Assert.False(text.Contains("gelöscht"), text);
+            Assert.True(text.Contains("bleiben erhalten"), text);
+            s.Mode = "Mirror";
+            Assert.True(RunTracker.ExtrasText(30, Robo.PurgesDestination(s), false).Contains("im Ziel gelöscht"));
+            Assert.True(RunTracker.ExtrasText(30, true, true).Contains("würden gelöscht"));
+        }
+
+        [Test]
         public static void Fehler_223_wird_erklaert()
         {
             string h = ErrorHints.For(223);
@@ -123,6 +141,7 @@ namespace RobocopyUI.Tests
             Assert.True(WebDav.IsDavUnc(@"\\u346655.your-storagebox.de@SSL\DavWWWRoot"));
             Assert.True(WebDav.IsDavUnc(@"\\u346655.your-storagebox.de@SSL\DavWWWRoot\HPC\Backup"));
             Assert.True(WebDav.IsDavUnc(@"\\nas@8080\daten"));
+            Assert.True(WebDav.IsDavUnc("https://u346655.your-storagebox.de/HPC"), "mit net use und https-Adresse verbunden");
             Assert.True(WebDav.IsDavUnc(@"\\server\DavWWWRoot\x"));
             Assert.False(WebDav.IsDavUnc(@"\\u346655.your-storagebox.de\backup"));
             Assert.False(WebDav.IsDavUnc(@"\\NAS\Backup"));

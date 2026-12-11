@@ -219,6 +219,14 @@ namespace RobocopyUI
             }
         }
 
+        /// <summary>
+        /// robocopy meldet Dateien, die es nur im Ziel gibt, in jedem Modus als „*EXTRA“. Gelöscht werden sie nur beim
+        /// Synchronisieren (/MIR, /PURGE) – beim Kopieren bleiben sie unangetastet, und so muss es auch dastehen.
+        /// </summary>
+        public static string ExtrasText(long extras, bool purges, bool dryRun) =>
+            !purges ? $"{extras:N0} nur im Ziel vorhanden (bleiben erhalten)"
+            : dryRun ? $"{extras:N0} würden gelöscht" : $"{extras:N0} im Ziel gelöscht";
+
         private static bool IsRooted(string p) => p.StartsWith("\\\\") || (p.Length > 2 && p[1] == ':');
 
         private string RelativeToSource(string full)

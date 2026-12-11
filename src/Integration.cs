@@ -298,6 +298,7 @@ namespace RobocopyUI
         /// <summary>true für Pfade, die Windows über WebDAV anspricht: „\\server@SSL\DavWWWRoot\…“, „\\server@8080\…“.</summary>
         public static bool IsDavUnc(string unc)
         {
+            if (Regex.IsMatch(unc ?? "", @"^https?://", RegexOptions.IgnoreCase)) return true;     // „net use Z: https://…“
             var m = Regex.Match(unc ?? "", @"^\\\\([^\\/]+)([\\/]([^\\/]+))?");
             if (!m.Success) return false;
             string host = m.Groups[1].Value, share = m.Groups[3].Value;
