@@ -274,7 +274,9 @@ Nach einem Testlauf sehen Sie, wie viele Dateien kopiert würden:
 
 ![Ergebnis eines Testlaufs](../img/de/testlauf.png)
 
-Während des Laufs zeigt die Kachel den Fortschritt, die Geschwindigkeit und die Restzeit.
+Während des Laufs zeigt die Kachel eine **Tempokurve**: Waagerecht ist der Fortschritt, senkrecht das Tempo. Die Kurve wächst nur so weit, wie wirklich kopiert ist – an Dellen sehen Sie, wo es langsam lief. Ein Ball an der Spitze zeigt das aktuelle Tempo und die Restzeit, die gestrichelte Linie die **Prognose** auf Höhe des Durchschnittstempos mit der voraussichtlichen Uhrzeit. Darüber stehen groß die Prozentzahl und sechs Messwerte: Tempo, Restzeit, Daten, Spitze, Dateien und Laufzeit. Die Farbe folgt der Aufgabe: Kopieren grün, Verschieben orange, Synchronisieren violett, Abgleichen blau; angehalten wird sie bernsteinfarben.
+
+**Minimiert** zeigt das Programmsymbol in der Taskleiste den Fortschritt als **Prozent-Kachel** mit kleinem Equalizer, der sich mit dem Tempo bewegt. Steht die Übertragung, steht auch der Equalizer. Zusätzlich läuft der übliche Fortschrittsbalken von Windows auf der Taskleisten-Schaltfläche. Beides lässt sich unter **Extras › Einstellungen** anpassen.
 
 <a id="ergebnis"></a>
 ## Das Ergebnis verstehen
@@ -447,6 +449,9 @@ Liegt das Ziel in OneDrive (oder einem anderen synchronisierten Ordner), gibt es
 - **Hilfe-Punkte anzeigen** – die kleinen „?“ an den Kacheln.
 - **Vor Verschieben und Synchronisieren nachfragen** – die Sicherheitsfrage vor dem Start.
 - **Lange Zeilen umbrechen** – für die Ausgabe.
+- **Fortschritt als Symbol anzeigen** – minimiert wird das Programmsymbol zur Prozent-Kachel. Dazu **Farbe nach Aufgabenart** und **Bewegung zeigt das Tempo** (aus: ruhige Kachel ohne Equalizer).
+- **Beim Minimieren** – in die Taskleiste oder in den Infobereich neben der Uhr. Ein Klick auf das Symbol im Infobereich holt das Fenster zurück, ein Rechtsklick bietet **Öffnen** und **Beenden**.
+- **Beim Schließen (X)** – Programm beenden, in den Infobereich oder jedes Mal fragen. Läuft gerade ein Vorgang, fragt das Programm vor dem Beenden immer nach.
 
 **Eigene Sprachpakete**
 

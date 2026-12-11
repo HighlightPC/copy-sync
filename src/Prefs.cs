@@ -33,6 +33,12 @@ namespace RobocopyUI
         [DataMember] public bool HelpDots;             // Hilfe-Punkte („?“) an den Kacheln zeigen
         // ab 1.9
         [DataMember] public int ReportMaxFiles;        // Dateiliste im Bericht: höchstens so viele Dateien je Auftrag
+        // ab 2.1
+        [DataMember] public bool ProgressSymbol;       // minimiert: Programmsymbol zeigt den Fortschritt als Prozent-Kachel
+        [DataMember] public bool SymbolModeColors;     // Kachel in der Farbe der Aufgabenart
+        [DataMember] public bool SymbolMotion;         // Equalizer-Balken folgen dem Tempo
+        [DataMember] public string MinimizeTo;         // Taskbar | Tray
+        [DataMember] public string CloseAction;        // Exit | Tray | Ask
 
         public static readonly string FilePath = Path.Combine(AppPaths.Data, "programm.json");
         private static AppPrefs current;
@@ -46,6 +52,7 @@ namespace RobocopyUI
             ConfirmStart = true; OutputView = "Kurz"; WrapOutput = true; CloudWatchMinutes = 30; AutoNetDrives = true;
             Language = "de"; Design = "HPC"; Layout = TileLayout.DefaultOrder; FloatBounds = "";
             SlimScroll = true; HelpDots = true; ReportMaxFiles = ReportBuilder.MaxListedFiles;
+            ProgressSymbol = true; SymbolModeColors = true; SymbolMotion = true; MinimizeTo = "Taskbar"; CloseAction = "Exit";
         }
 
         public static AppPrefs Load(string path)
@@ -62,6 +69,8 @@ namespace RobocopyUI
                         if (string.IsNullOrWhiteSpace(p.Language)) p.Language = "de";
                         if (Array.IndexOf(Theme.Designs, p.Design) < 0) p.Design = "HPC";
                         if (string.IsNullOrWhiteSpace(p.Layout)) p.Layout = TileLayout.DefaultOrder;
+                        if (p.MinimizeTo != "Tray") p.MinimizeTo = "Taskbar";
+                        if (p.CloseAction != "Tray" && p.CloseAction != "Ask") p.CloseAction = "Exit";
                         return p;
                     }
             }
@@ -104,8 +113,9 @@ namespace RobocopyUI
         private static readonly int[] ReportLimits = { 100, 500, 1000, 5000 };
         private readonly AppPrefs prefs;
         private readonly System.Collections.Generic.List<L.Pack> packs = L.Packs();
-        private readonly ToggleSwitch tConfirm, tWrap, tNet, tAdmin, tDark, tLock, tSlim, tDots;
-        private readonly HpcCombo cbView, cbWatch, cbLang, cbDesign, cbReportMax;
+        private static readonly string[] MinimizeKeys = { "Taskbar", "Tray" }, CloseKeys = { "Exit", "Tray", "Ask" };
+        private readonly ToggleSwitch tConfirm, tWrap, tNet, tAdmin, tDark, tLock, tSlim, tDots, tSymbol, tSymColor, tSymMotion;
+        private readonly HpcCombo cbView, cbWatch, cbLang, cbDesign, cbReportMax, cbMinimize, cbClose;
         private int cx, cw;                              // aktuelle Spalte: linker Rand und Breite
 
         /// <summary>„Anordnung zurücksetzen“ wurde gewählt.</summary>
@@ -132,6 +142,10 @@ namespace RobocopyUI
             tDots = Toggle("Hilfe-Punkte anzeigen", "Kleine „?“ an den Kacheln mit kurzen Erklärungen.", p.HelpDots);
             var bReset = Link("Anordnung zurücksetzen");
             bReset.Click += (s, e) => { ResetLayout = true; bReset.Enabled = false; };
+            Section("Fortschritt im minimierten Fenster");
+            tSymbol = Toggle("Fortschritt als Symbol anzeigen", "Minimiert zeigt das Programmsymbol den Fortschritt als Prozent-Kachel.", p.ProgressSymbol);
+            tSymColor = Toggle("Farbe nach Aufgabenart", "Kopieren grün, Verschieben bernstein, Synchronisieren violett, Abgleichen blau.", p.SymbolModeColors);
+            tSymMotion = Toggle("Bewegung zeigt das Tempo", "Aus: ruhige Kachel nur mit Zahl und Linie.", p.SymbolMotion);
             Section("Sprachpakete");
             AddText("Eigene Sprachpakete (xx.lang.json) in den Ordner „Sprachen“ legen – beim nächsten Öffnen erscheinen sie in der Liste.",
                     Theme.Muted, Theme.Regular(8.75f), cx, cw);
@@ -158,6 +172,9 @@ namespace RobocopyUI
             Section("Start");
             tConfirm = Toggle("Vor Verschieben und Synchronisieren nachfragen", "Aus: „Starten“ beginnt sofort (außer bei ganzen Laufwerken).", p.ConfirmStart);
             tAdmin = Toggle("Immer als Administrator starten", "Ab dem nächsten Start; Windows fragt jedes Mal nach.", p.AlwaysAdmin);
+            Section("Fensterverhalten");
+            cbMinimize = Combo("Beim Minimieren", Math.Max(0, Array.IndexOf(MinimizeKeys, p.MinimizeTo)), "In die Taskleiste", "In den Infobereich");
+            cbClose = Combo("Beim Schließen (X)", Math.Max(0, Array.IndexOf(CloseKeys, p.CloseAction)), "Programm beenden", "In den Infobereich", "Jedes Mal fragen");
             Section("Ausgabe");
             cbView = Combo("Ansicht beim Programmstart", p.OutputView == "Alle" ? 1 : 0, "Übersicht", "Alle Zeilen");
             tWrap = Toggle("Lange Zeilen umbrechen", "Aus: eine Zeile je Meldung, mit Rollbalken.", p.WrapOutput);
@@ -229,6 +246,11 @@ namespace RobocopyUI
             NeedsRebuild = prefs.SlimScroll != tSlim.Checked || prefs.HelpDots != tDots.Checked;
             prefs.SlimScroll = tSlim.Checked;
             prefs.HelpDots = tDots.Checked;
+            prefs.ProgressSymbol = tSymbol.Checked;
+            prefs.SymbolModeColors = tSymColor.Checked;
+            prefs.SymbolMotion = tSymMotion.Checked;
+            prefs.MinimizeTo = MinimizeKeys[Math.Max(0, cbMinimize.SelectedIndex)];
+            prefs.CloseAction = CloseKeys[Math.Max(0, cbClose.SelectedIndex)];
         }
     }
 }

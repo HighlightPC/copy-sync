@@ -5,6 +5,11 @@ The German release notes with all details ship with every release (`Neu-in-x.y.z
 
 ## Unreleased
 
+### Added
+- **Speed curve in the progress tile**: the curve grows with the real progress and shows the measured speed at every point, with a ball at the tip (speed and time left), a dashed forecast with the expected time of day, the percentage in large type and six readings (speed, time left, data, peak, files, elapsed time).
+- **Progress as icon when minimized**: the program icon becomes a percent tile with a small equalizer that follows the measured speed (Settings: on/off, colour by task type, motion). The Windows progress bar on the taskbar button is always shown during a run.
+- **Window behaviour** (Settings): minimize to the taskbar or to the notification area; the X button exits, goes to the notification area or asks every time.
+
 ### Changed
 - **Two-way sync is now marked in blue** instead of teal, so it is clearly distinct from Copy (green). In the blue "Ocean" design it stays teal.
 

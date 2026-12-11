@@ -86,6 +86,7 @@ namespace RobocopyUI
         private ToolStripMenuItem miFailures, miShellMenu, miReport, miAdmin;
         private FlatButton btnTest, btnStart, btnStop, btnPause, btnPreview;
         private RunPanel runPanel;
+        private TableLayoutPanel runBlock;
         private ToolStripMenuItem miPause;
         private StatusBar statusBar;
         private Control[] lockable;
@@ -141,6 +142,7 @@ namespace RobocopyUI
             Text = AppName + " – Kopieren mit Original-Zeitstempeln";
             BackColor = Theme.Surface;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            InitSymbol();
             var wa = Screen.PrimaryScreen.WorkingArea;
             Size = new Size(Math.Min(Px(1320), wa.Width - 20), Math.Min(Px(920), wa.Height - 20));
             MinimumSize = new Size(Math.Min(Px(1000), wa.Width), Math.Min(Px(640), wa.Height));
@@ -641,12 +643,13 @@ namespace RobocopyUI
 
             // --- Spalten ------------------------------------------------------------------------------
             // Kacheln: frei anordenbar (an der Titelzeile ziehen); Start-Leiste und Status wandern gemeinsam
-            var runBlock = new TableLayoutPanel { ColumnCount = 1, RowCount = 2, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill, BackColor = Theme.Surface, Margin = new Padding(0) };
+            runBlock = new TableLayoutPanel { ColumnCount = 1, RowCount = 2, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill, BackColor = Theme.Surface, Margin = new Padding(0) };
             runBlock.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             runBlock.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             runBlock.RowStyles.Add(new RowStyle(SizeType.Absolute, Px(152)));
             runBlock.Controls.Add(actions, 0, 0);
             runBlock.Controls.Add(runPanel, 0, 1);
+            runPanel.WantedHeightChanged += () => { runBlock.RowStyles[1].Height = runPanel.WantedHeight + Px(12); runBlock.PerformLayout(); };
             tiles = new TileLayout(this) { Locked = prefs.LockLayout };
             tiles.Add("paths", cardPaths, cardPaths, Px(40));
             tiles.Add("mode", cardMode, cardMode, Px(40));
@@ -1139,7 +1142,9 @@ namespace RobocopyUI
             btnTest.Enabled = btnStart.Enabled = btnPreview.Enabled = !value;
             btnStop.Enabled = value;
             if (value) { opStart = DateTime.Now; pausedTotal = TimeSpan.Zero; }
+            if (!value) symPct = -1;
             UpdatePauseUi();
+            UpdateSymbol();
             // Fokus nicht auf einem gesperrten Element lassen – sonst kommen Tastenkürzel nicht an
             var ac = ActiveControl;
             while (ac is ContainerControl cc && cc.ActiveControl != null) ac = cc.ActiveControl;

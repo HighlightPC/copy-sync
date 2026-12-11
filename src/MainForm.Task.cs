@@ -644,7 +644,7 @@ namespace RobocopyUI
             {
                 try
                 {
-                    if (notify == null) notify = new NotifyIcon { Icon = Icon, Text = AppName, Visible = true };
+                    if (notify == null) notify = new NotifyIcon { Icon = AppIcon, Text = AppName, Visible = true };
                     notify.BalloonTipClicked -= OnBalloonClick;
                     notify.BalloonTipClicked += OnBalloonClick;
                     notify.ShowBalloonTip(15000, $"{AppName} – {name}", summary, ok ? (res.Color == Theme.Warning ? ToolTipIcon.Warning : ToolTipIcon.Info) : ToolTipIcon.Error);

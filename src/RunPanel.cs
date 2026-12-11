@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
 namespace RobocopyUI
@@ -33,6 +34,18 @@ namespace RobocopyUI
 
         private static int Px(double v) => Theme.Px(v);
 
+        // Tempokurve (ab 2.1): Tempo je Abschnitt des Fortschritts, 120 Abschnitte
+        private LiveInfo live;
+        private readonly double[] hist = new double[120];
+        private readonly bool[] histHas = new bool[120];
+        private int histLast = -1;
+        private readonly Font bigFont = Theme.SemiBold(28f), tileLabelFont = Theme.Regular(7.5f), tileValueFont = Theme.SemiBold(11.25f),
+                              smallFont = Theme.Regular(8.25f), bubbleFont = Theme.SemiBold(8.5f), bubbleFont2 = Theme.Regular(8.25f);
+
+        /// <summary>Gewünschte Höhe – mit der Tempokurve ist die Karte höher.</summary>
+        public int WantedHeight => live != null ? Px(338) : Px(140);
+        public event Action WantedHeightChanged;
+
         public RunPanel()
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
@@ -45,6 +58,7 @@ namespace RobocopyUI
 
         public void SetIdle(string text, string hint, params string[] stepTexts)
         {
+            EndLive();
             title = text; detail = hint; badge = ""; titleColor = Theme.Heading; percent = -2; stats = null;
             steps = stepTexts != null && stepTexts.Length > 0 ? stepTexts : null;
             anim.Enabled = false; Invalidate();
@@ -53,6 +67,7 @@ namespace RobocopyUI
         /// <param name="pct">-1 = unbestimmt, sonst 0..100</param>
         public void SetProgress(string text, double pct, string detailText, Color? color = null, string badgeText = "")
         {
+            EndLive();
             title = text; percent = pct; detail = detailText ?? ""; badge = badgeText ?? ""; stats = null; steps = null;
             titleColor = color ?? Theme.Heading;
             barColor = color.HasValue && color.Value != Theme.Heading ? color.Value : Theme.Primary;
@@ -62,12 +77,46 @@ namespace RobocopyUI
 
         public void SetResult(string text, Color color, IList<Stat> values, string detailText)
         {
+            EndLive();
             title = text; titleColor = color; percent = -2; detail = detailText ?? ""; badge = ""; steps = null;
             stats = new Stat[values.Count];
             values.CopyTo(stats, 0);
             statRects = new RectangleF[0];
             anim.Enabled = false;
             Invalidate();
+        }
+
+        /// <summary>Neuer Kopierlauf: die Tempokurve beginnt leer.</summary>
+        public void ResetLive()
+        {
+            Array.Clear(hist, 0, hist.Length); Array.Clear(histHas, 0, histHas.Length); histLast = -1;
+        }
+
+        /// <summary>Kopierlauf mit bekanntem Umfang: Tempokurve, Prozent, Messwerte.</summary>
+        public void SetLive(LiveInfo info)
+        {
+            bool was = live != null;
+            live = info; stats = null; steps = null; anim.Enabled = false;
+            title = info.Title; badge = info.Badge ?? ""; detail = info.Detail ?? ""; percent = info.Percent;
+            titleColor = info.Paused ? Theme.Warning : Theme.Heading;
+            int b = Math.Max(0, Math.Min(hist.Length - 1, (int)(info.Percent / 100.0 * hist.Length)));
+            if (b < histLast) ResetLive();
+            if (!info.Paused)
+            {
+                for (int i = Math.Max(0, histLast + 1); i < b; i++) if (!histHas[i]) { hist[i] = info.Rate; histHas[i] = true; }
+                hist[b] = histHas[b] ? hist[b] * 0.7 + info.Rate * 0.3 : info.Rate;
+                histHas[b] = true;
+            }
+            histLast = Math.Max(histLast, b);
+            if (!was) WantedHeightChanged?.Invoke();
+            Invalidate();
+        }
+
+        private void EndLive()
+        {
+            if (live == null) return;
+            live = null;
+            WantedHeightChanged?.Invoke();
         }
 
         private Rectangle BarRect() => new Rectangle(Px(18), Px(54), Width - Px(36), Px(8));
@@ -85,7 +134,7 @@ namespace RobocopyUI
                 g.FillEllipse(b, x, y + Px(5), Px(9), Px(9));
             var tf = TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis;
             int right = Width - Px(18);
-            string pctText = percent >= 0 ? $"{Math.Floor(percent):0} %" : "";
+            string pctText = percent >= 0 && live == null ? $"{Math.Floor(percent):0} %" : "";
             int pctW = pctText.Length > 0 ? TextRenderer.MeasureText(pctText, pctFont).Width : 0;
             if (pctText.Length > 0)
                 TextRenderer.DrawText(g, pctText, pctFont, new Rectangle(right - pctW, y - Px(4), pctW, Px(30)), Theme.Heading, tf | TextFormatFlags.Right);
@@ -105,6 +154,12 @@ namespace RobocopyUI
                     TextRenderer.DrawText(g, L.T(badge), badgeFont, Rectangle.Round(br), Theme.PrimaryPressed,
                         TextFormatFlags.NoPrefix | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
                 }
+            }
+
+            if (live != null)
+            {
+                PaintLive(g);
+                return;
             }
 
             if (stats != null && stats.Length > 0)
@@ -137,6 +192,134 @@ namespace RobocopyUI
             // Detailzeilen
             TextRenderer.DrawText(g, L.T(detail), detailFont, new Rectangle(Px(18), Px(72), Width - Px(36), Height - Px(80)), Theme.Muted,
                 TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
+        }
+
+        /// <summary>
+        /// Tempokurve: große Prozentzahl, sechs Messwerte, darunter die Kurve (waagerecht der Fortschritt, senkrecht das Tempo)
+        /// mit Ball an der Spitze, gestrichelter Prognose und Prozent-Skala.
+        /// </summary>
+        private void PaintLive(Graphics g)
+        {
+            var d = live;
+            int left = Px(18), right = Width - Px(18), w = right - left;
+            Color line = d.Paused ? Theme.Warning : d.Color;
+            var one = TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis;
+
+            // Prozentzahl
+            int top = Px(40);
+            string pct = $"{Math.Floor(Math.Max(0, Math.Min(100, d.Percent))):0} %";
+            TextRenderer.DrawText(g, pct, bigFont, new Rectangle(left - Px(3), top, Px(170), Px(56)), Theme.Heading, one | TextFormatFlags.VerticalCenter);
+
+            // Messwerte: 3 × 2 Kacheln rechts daneben
+            string rest = d.Paused ? "–" : d.Remaining.HasValue ? Fmt.Duration(d.Remaining.Value) : "…";
+            var tiles = new (string k, string v, Color c)[]
+            {
+                (L.T("Tempo"), d.Paused ? "0 B/s" : Fmt.Bytes((long)d.Rate) + "/s", line),
+                (L.T("Restzeit"), rest, Theme.Heading),
+                (L.T("Daten"), $"{Fmt.Bytes(Math.Min(d.Bytes, d.TotalBytes))} / {Fmt.Bytes(d.TotalBytes)}", Theme.Heading),
+                (L.T("Spitze"), Fmt.Bytes((long)d.Peak) + "/s", Theme.Heading),
+                (L.T("Dateien"), $"{Math.Min(d.Files, d.TotalFiles):N0} {L.T("von")} {d.TotalFiles:N0}", Theme.Heading),
+                (L.T("Laufzeit"), Fmt.Duration(d.Elapsed), Theme.Heading),
+            };
+            int gx = left + Px(150), gap = Px(6), tw = (right - gx - 2 * gap) / 3, th = Px(42);
+            for (int i = 0; i < tiles.Length; i++)
+            {
+                var r = new RectangleF(gx + (i % 3) * (tw + gap), top - Px(2) + (i / 3) * (th + gap), tw, th);
+                Theme.FillRound(g, Theme.Surface, Theme.Border, r, Px(7));
+                int tx = (int)r.X + Px(10), tww = tw - Px(16);
+                TextRenderer.DrawText(g, tiles[i].k.ToUpperInvariant(), tileLabelFont, new Rectangle(tx, (int)r.Y + Px(4), tww, Px(15)), Theme.Muted, one);
+                TextRenderer.DrawText(g, tiles[i].v, tileValueFont, new Rectangle(tx, (int)r.Y + Px(17), tww, Px(22)), tiles[i].c, one);
+            }
+
+            // Kurve
+            var plot = new Rectangle(left, top + 2 * th + gap + Px(10), w, Px(132));
+            Theme.FillRound(g, Theme.Surface, Theme.Border, plot, Px(8));
+            using (var grid = new Pen(Color.FromArgb(Theme.IsDark ? 40 : 90, Theme.Border)))
+            {
+                g.DrawLine(grid, plot.X + 1, plot.Y + plot.Height / 3, plot.Right - 1, plot.Y + plot.Height / 3);
+                g.DrawLine(grid, plot.X + 1, plot.Y + plot.Height * 2 / 3, plot.Right - 1, plot.Y + plot.Height * 2 / 3);
+            }
+            double scale = Math.Max(1, Math.Max(d.Peak, d.Rate));
+            float baseY = plot.Bottom - Px(3), span = plot.Height - Px(26);
+            Func<double, float> Y = v => baseY - Px(3) - (float)(Math.Min(1, v / scale) * span);
+            float edgeX = plot.X + (float)(plot.Width * Math.Max(0, Math.Min(100, d.Percent)) / 100.0);
+            var pts = new List<PointF>();
+            for (int i = 0; i <= histLast && i < hist.Length; i++)
+            {
+                double sum = 0; int n = 0;
+                for (int j = i - 2; j <= i + 2; j++) if (j >= 0 && j <= histLast && histHas[j]) { sum += hist[j]; n++; }
+                float x = Math.Min(edgeX, plot.X + (float)((i + 0.5) / hist.Length * plot.Width));
+                pts.Add(new PointF(x, Y(n > 0 ? sum / n : 0)));
+            }
+            double cur = d.Paused ? (histLast >= 0 ? hist[histLast] : 0) : d.Rate;
+            var ball = new PointF(edgeX, Y(cur));
+            pts.Add(ball);
+            if (pts.Count >= 2)
+            {
+                var poly = new List<PointF>(pts) { new PointF(ball.X, baseY), new PointF(pts[0].X, baseY) };
+                using (var b = new SolidBrush(Color.FromArgb(Theme.IsDark ? 34 : 36, line))) g.FillPolygon(b, poly.ToArray());
+                using (var pen = new Pen(line, Px(2)) { LineJoin = LineJoin.Round }) g.DrawLines(pen, pts.ToArray());
+            }
+
+            // Prognose: gestrichelt auf Höhe des Durchschnittstempos bis zum Ziel
+            if (!d.Paused && d.Remaining.HasValue && d.AvgRate > 0 && d.Percent < 100)
+            {
+                float fy = Y(d.AvgRate);
+                using (var pen = new Pen(Theme.Muted, 1f) { DashStyle = DashStyle.Dash }) g.DrawLine(pen, ball.X + Px(10), fy, plot.Right - Px(4), fy);
+                var end = DateTime.Now + d.Remaining.Value;
+                string when = end.Date == DateTime.Today ? end.ToString("HH:mm") : end.ToString("dd.MM. HH:mm");
+                string ft = string.Format(L.T("Prognose: fertig ca. {0} Uhr"), when);
+                var fs = TextRenderer.MeasureText(ft, smallFont);
+                var fr = new Rectangle(plot.Right - fs.Width - Px(10), (int)fy - fs.Height - Px(2), fs.Width + Px(4), fs.Height);
+                if (fr.Y < plot.Y + Px(2)) fr.Y = (int)fy + Px(3);
+                if (fr.X > ball.X + Px(80))
+                {
+                    using (var b = new SolidBrush(Theme.Surface)) g.FillRectangle(b, fr);
+                    TextRenderer.DrawText(g, ft, smallFont, fr, Theme.Muted, one);
+                }
+            }
+
+            // Ball mit Leuchten (stärker bei mehr Tempo)
+            using (var pen = new Pen(Color.FromArgb(110, line), 1f) { DashStyle = DashStyle.Dot }) g.DrawLine(pen, ball.X, ball.Y, ball.X, baseY);
+            float amp = d.Paused ? 0 : (float)Math.Min(1, d.Rate / scale), r0 = Px(7);
+            for (int k = 3; k >= 1; k--)
+            {
+                float rr = r0 + amp * Px(4) * k;
+                using (var b = new SolidBrush(Color.FromArgb((int)(18 + 14 * amp), line))) g.FillEllipse(b, ball.X - rr, ball.Y - rr, rr * 2, rr * 2);
+            }
+            using (var b = new SolidBrush(line)) g.FillEllipse(b, ball.X - r0, ball.Y - r0, r0 * 2, r0 * 2);
+            using (var pen = new Pen(Theme.Card, Px(2.5))) g.DrawEllipse(pen, ball.X - r0, ball.Y - r0, r0 * 2, r0 * 2);
+
+            // Sprechblase am Ball: Tempo und Restzeit
+            string b1 = d.Paused ? L.T("Angehalten") : Fmt.Bytes((long)d.Rate) + "/s";
+            string b2 = d.Paused ? L.T("Fortsetzen mit F8") : d.Remaining.HasValue ? string.Format(L.T("noch ca. {0}"), Fmt.Duration(d.Remaining.Value)) : L.T("Restzeit wird ermittelt");
+            var s1 = TextRenderer.MeasureText(b1, bubbleFont); var s2 = TextRenderer.MeasureText(b2, bubbleFont2);
+            int bw = Math.Max(s1.Width, s2.Width) + Px(14), bh = s1.Height + s2.Height + Px(8);
+            float bx = ball.X + Px(12), by = ball.Y - bh - Px(8);
+            if (bx + bw > plot.Right - Px(4)) bx = ball.X - Px(12) - bw;
+            if (bx < plot.X + Px(4)) bx = plot.X + Px(4);
+            if (by < plot.Y + Px(4)) by = Math.Min(ball.Y + Px(12), plot.Bottom - bh - Px(4));
+            var br = new RectangleF(bx, by, bw, bh);
+            Theme.FillRound(g, Theme.Heading, Color.Empty, br, Px(6), 0);
+            TextRenderer.DrawText(g, b1, bubbleFont, new Rectangle((int)bx + Px(7), (int)by + Px(4), bw, s1.Height), Theme.Card, one);
+            TextRenderer.DrawText(g, b2, bubbleFont2, new Rectangle((int)bx + Px(7), (int)by + Px(4) + s1.Height, bw, s2.Height), Theme.Card, one);
+
+            // Prozent-Skala
+            int sy = plot.Bottom + Px(8);
+            var bar = new RectangleF(left, sy, w, Px(5));
+            Theme.FillRound(g, Theme.Soft, Color.Empty, bar, bar.Height / 2f, 0);
+            float fw = (float)(w * Math.Max(0, Math.Min(100, d.Percent)) / 100.0);
+            if (fw >= bar.Height) Theme.FillRound(g, line, Color.Empty, new RectangleF(left, sy, fw, bar.Height), bar.Height / 2f, 0);
+            for (int t = 0; t <= 4; t++)
+            {
+                string lt = (t * 25) + " %";
+                var ls = TextRenderer.MeasureText(lt, tileLabelFont);
+                int lx = left + w * t / 4 - (t == 0 ? 0 : t == 4 ? ls.Width : ls.Width / 2);
+                TextRenderer.DrawText(g, lt, tileLabelFont, new Point(lx, sy + Px(8)), Theme.Muted, TextFormatFlags.NoPrefix);
+            }
+
+            if (detail.Length > 0)
+                TextRenderer.DrawText(g, L.T(detail), labelFont, new Rectangle(left, sy + Px(26), w, Height - sy - Px(28)), Theme.Muted, one);
         }
 
         /// <summary>Ruhezustand: nummerierte Schritte als Chips, darunter der Hinweis.</summary>
@@ -209,6 +392,6 @@ namespace RobocopyUI
             base.OnMouseClick(e);
         }
 
-        protected override void Dispose(bool disposing) { if (disposing) anim.Dispose(); base.Dispose(disposing); }
+        protected override void Dispose(bool disposing) { if (disposing) { anim.Dispose(); bigFont.Dispose(); tileLabelFont.Dispose(); tileValueFont.Dispose(); smallFont.Dispose(); bubbleFont.Dispose(); bubbleFont2.Dispose(); } base.Dispose(disposing); }
     }
 }

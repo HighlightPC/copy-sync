@@ -274,7 +274,9 @@ After a test run you see how many files would be copied:
 
 ![Result of a test run](../img/en/testlauf.png)
 
-During the run the tile shows progress, speed and remaining time.
+During the run the tile shows a **speed curve**: horizontally the progress, vertically the speed. The curve only grows as far as data has really been copied – dips show where it was slow. A ball at the tip shows the current speed and the time left, the dashed line the **forecast** at the average speed with the expected time of day. Above it you see the percentage in large type and six readings: speed, time left, data, peak, files and elapsed time. The colour follows the task: Copy green, Move orange, Synchronize violet, Two-way sync blue; when paused it turns amber.
+
+**When minimized**, the program icon in the taskbar shows the progress as a **percent tile** with a small equalizer that moves with the speed. If the transfer stalls, the equalizer stands still. The usual Windows progress bar also runs on the taskbar button. Both can be adjusted under **Tools › Settings**.
 
 <a id="ergebnis"></a>
 ## Understanding the result
@@ -447,6 +449,9 @@ If the destination is inside OneDrive (or another synchronized folder), there ar
 - **Show help dots** – the small “?” marks on the tiles.
 - **Ask for confirmation before Move and Synchronize** – the safety question before starting.
 - **Wrap long lines** – for the output.
+- **Show progress as icon** – when minimized, the program icon becomes a percent tile. Plus **Colour by task type** and **Motion shows the speed** (off: a calm tile without equalizer).
+- **When minimizing** – to the taskbar or to the notification area next to the clock. A click on the icon in the notification area brings the window back, a right-click offers **Open** and **Exit**.
+- **When closing (X)** – exit the program, go to the notification area or ask every time. While an operation is running, the program always asks before exiting.
 
 **Your own language packs**
 

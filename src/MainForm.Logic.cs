@@ -254,7 +254,13 @@ namespace RobocopyUI
         private void UpdateRunPanel()
         {
             if (!busy) return;
+            try { UpdateRunPanelCore(); } finally { UpdateTaskbarBar(); }
+        }
+
+        private void UpdateRunPanelCore()
+        {
             string run = "Laufzeit " + Fmt.Duration(ActiveTime(opStart, TimeSpan.Zero));
+            if (phase != Phase.Copy && phase != Phase.Verify) { symPct = -1; symRate = 0; }
             Color? pc = paused ? Theme.Warning : (Color?)null;
             switch (phase)
             {
@@ -296,7 +302,27 @@ namespace RobocopyUI
                     if (errors > 0) parts.Add($"{errors:N0} Fehler");
                     parts.Add(run);
                     string title = paused ? "Angehalten – Fortsetzen mit F8" : runDry ? "Testlauf läuft …" : runModeName + " läuft …";
-                    Prog(title, pct, string.Join("  ·  ", parts), pc, runDry ? "nur anzeigen" : "");
+                    double now = rateMeter.Add(DateTime.Now, bytes, paused);
+                    if (active.TotalSeconds >= 3) peakRate = Math.Max(peakRate, now);
+                    symRate = now; symPct = pct;
+                    if (t.HasTotals && !runDry)
+                    {
+                        // Tempokurve: Prozent, Tempo und Restzeit wie bisher, dazu das Tempo der letzten Sekunden
+                        var extra = new List<string>();
+                        if (extras > 0) extra.Add($"{extras:N0} im Ziel gelöscht");
+                        if (errors > 0) extra.Add($"{errors:N0} Fehler");
+                        if (rate > 0) extra.Add("Ø " + Fmt.Bytes((long)rate) + "/s " + L.T("seit Start"));
+                        string lb = jobLabel ?? "";
+                        runPanel.SetLive(new LiveInfo
+                        {
+                            Title = title, Badge = lb, Detail = string.Join("  ·  ", extra),
+                            Percent = pct, Rate = now, AvgRate = rate, Peak = Math.Max(peakRate, now),
+                            Bytes = bytes, TotalBytes = t.TotalBytes, Files = files, TotalFiles = t.TotalFiles,
+                            Remaining = rate > 0 && t.TotalBytes > bytes && active.TotalSeconds > 4 ? TimeSpan.FromSeconds((t.TotalBytes - bytes) / rate) : (TimeSpan?)null,
+                            Elapsed = ActiveTime(opStart, TimeSpan.Zero), Paused = paused, Color = ModeColors.For(runColorMode)
+                        });
+                    }
+                    else Prog(title, pct, string.Join("  ·  ", parts), pc, runDry ? "nur anzeigen" : "");
                     break;
                 }
                 case Phase.ApplyDirs:
@@ -308,6 +334,7 @@ namespace RobocopyUI
                 case Phase.Verify:
                 {
                     double pct = verifyTotal > 0 ? 100.0 * verifyDone / verifyTotal : -1;
+                    symPct = Math.Min(99, pct); symRate = 0;
                     Prog("Kopierte Dateien werden geprüft …", Math.Min(99, pct),
                         $"{verifyDone:N0} von {verifyTotal:N0} Dateien  ·  {Fmt.Bytes(verifyBytes)} verglichen  ·  {run}", null, "Prüfung");
                     break;
@@ -629,6 +656,7 @@ namespace RobocopyUI
             var args = Robo.BuildArgs(s, dryRun);
             string modeName = passLabel ?? Robo.ModeName(s.Mode);
             runDry = dryRun; runModeName = modeName; paused = false;
+            runColorMode = passLabel != null ? "TwoWay" : s.Mode;
             collectCount = verifyDone = verifyTotal = versionedNow = versionPlanned = versionOverwrites = failuresNow = 0; verifyBytes = 0;
             tracker = null;
 
@@ -847,6 +875,7 @@ namespace RobocopyUI
                 var fc = new FailureCollector(src, dst);
                 phase = Phase.Copy;
                 copyStart = DateTime.Now; copyPausedBase = pausedTotal;
+                runPanel.ResetLive(); rateMeter.Reset(); peakRate = 0;
                 SetStatus(dryRun ? "Testlauf läuft …" : modeName + " läuft …");
                 try { code = await RunRobocopy(args, l => { if (!RunTracker.IsProgressLine(l)) Log(RunTracker.Pretty(l)); tr.Feed(l); fc.Feed(l); }); }
                 catch (Exception ex)
@@ -1047,7 +1076,7 @@ namespace RobocopyUI
                 {
                     if (color == Theme.Success) System.Media.SystemSounds.Asterisk.Play();
                     else System.Media.SystemSounds.Exclamation.Play();
-                    if (notify == null) notify = new NotifyIcon { Icon = Icon, Text = AppName, Visible = true };
+                    if (notify == null) notify = new NotifyIcon { Icon = AppIcon, Text = AppName, Visible = true };
                     notify.BalloonTipClicked -= OnBalloonClick;
                     notify.BalloonTipClicked += OnBalloonClick;
                     notify.ShowBalloonTip(10000, AppName + (dryRun ? " – Testlauf" : ""), statusText,
@@ -1082,6 +1111,7 @@ namespace RobocopyUI
 
         private void OnBalloonClick(object sender, EventArgs e)
         {
+            if (!Visible) { ShowFromTray(); return; }
             if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
             Activate();
         }
@@ -1527,6 +1557,7 @@ FARBEN IM AUSGABEFENSTER
             if (!cliMode) SaveLast(ReadUi());
             timer.Stop();
             notify?.Dispose();
+            DisposeSymbol();
             base.OnFormClosing(e);
         }
     }
