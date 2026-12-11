@@ -34,7 +34,7 @@ namespace RobocopyUI
                     known = await Task.Run(() => NetShare.RememberedDrives());
                     missing = await Task.Run(() => NetShare.MissingDrives());
                 }
-                catch { return; }
+                catch (Exception dx) { Diag.Ignored(dx); return; }
                 if (only != null) missing = missing.Where(m => only.Contains(m.Letter)).ToList();
                 if (missing.Count == 0)
                 {
@@ -235,7 +235,7 @@ namespace RobocopyUI
                 var r = dlg.ShowDialog(this);
                 q.Profiles = dlg.Profiles.ToList();
                 q.StopOnError = dlg.StopOnError;
-                try { q.Save(QueuePath); } catch { }
+                try { q.Save(QueuePath); } catch (Exception dx) { Diag.Ignored(dx); }
                 if (r != DialogResult.OK) return;
                 action = dlg.Action;
             }
@@ -301,7 +301,7 @@ namespace RobocopyUI
                     else if (cli.Restart)
                     {
                         ApplySettings(jobs[0].Settings);
-                        try { File.Delete(jobs[0].File); } catch { }
+                        try { File.Delete(jobs[0].File); } catch (Exception dx) { Diag.Ignored(dx); }
                         SetStatus("Als Administrator neu gestartet – Einstellungen übernommen. Starten (F5) oder Testlauf (F6).", Theme.Success);
                         Log(">>> Als Administrator neu gestartet. Bereits kopierte Dateien überspringt robocopy beim nächsten Lauf.");
                     }
@@ -312,7 +312,7 @@ namespace RobocopyUI
                     var q = QueueFile.Load(QueuePath);
                     q.Profiles = cli.Profiles.ToList();
                     q.StopOnError = cli.StopOnError;
-                    try { q.Save(QueuePath); } catch { }
+                    try { q.Save(QueuePath); } catch (Exception dx) { Diag.Ignored(dx); }
                     ShowQueue();
                 }
                 if (jobs.Count == 0) ApplyCliPaths();
@@ -333,7 +333,7 @@ namespace RobocopyUI
             {
                 // Aufgabe mit höchsten Rechten: Profil und Optionen müssen noch so sein wie beim Planen
                 string now = null;
-                try { now = TaskOptions.SealOnDisk(TaskProfileDir, cli.TaskName, cli.Profiles); } catch { }
+                try { now = TaskOptions.SealOnDisk(TaskProfileDir, cli.TaskName, cli.Profiles); } catch (Exception dx) { Diag.Ignored(dx); }
                 if (!string.Equals(now, cli.Seal, StringComparison.OrdinalIgnoreCase))
                 {
                     string why = "Sicherheitsprüfung: Das Profil oder die Optionen dieser Aufgabe wurden nach dem Planen verändert. Die Aufgabe läuft mit höchsten Rechten und startet deshalb nicht. Bitte unter Ausführen › Geplante Aufgaben › Bearbeiten prüfen und neu speichern.";
@@ -398,7 +398,7 @@ namespace RobocopyUI
                 string root = Path.GetPathRoot(p);
                 return !string.IsNullOrEmpty(root) && Directory.Exists(root);
             }
-            catch { return false; }
+            catch (Exception dx) { Diag.Ignored(dx); return false; }
         }
 
         /// <summary>
@@ -417,7 +417,7 @@ namespace RobocopyUI
                     path = Path.Combine(dir, $"{started:yyyy-MM-dd_HH-mm-ss}_{SafeFileName(name)}.log");
                     if (taskName == null)
                         foreach (var old in new DirectoryInfo(LogDir).GetFiles("*.log").Where(f => f.LastWriteTime < DateTime.Now.AddDays(-90)))
-                            try { old.Delete(); } catch { }
+                            try { old.Delete(); } catch (Exception dx) { Diag.Ignored(dx); }
                 }
                 else Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
                 var sb = new StringBuilder();
@@ -437,6 +437,22 @@ namespace RobocopyUI
         private void OpenLogFolder()
         {
             try { Directory.CreateDirectory(LogDir); Process.Start(Robo.WinExe("explorer.exe"), Robo.Quote(LogDir)); }
+            catch (Exception ex) { Msg("Der Ordner konnte nicht geöffnet werden:\n" + ex.Message, MessageBoxIcon.Warning); }
+        }
+
+        /// <summary>Diagnoseprotokoll im Explorer zeigen – für den Support (Hilfe › Diagnoseprotokoll öffnen).</summary>
+        private void OpenDiagnostics()
+        {
+            string f = Diag.File;
+            try
+            {
+                if (!File.Exists(f))
+                {
+                    Msg("Das Diagnoseprotokoll ist leer – bisher ist kein Fehler aufgetreten.\n\nEs liegt dann hier:\n" + f, MessageBoxIcon.Information);
+                    return;
+                }
+                Process.Start(Robo.WinExe("explorer.exe"), "/select," + Robo.Quote(f));
+            }
             catch (Exception ex) { Msg("Der Ordner konnte nicht geöffnet werden:\n" + ex.Message, MessageBoxIcon.Warning); }
         }
 

@@ -12,6 +12,7 @@ Please open an issue and include:
 2. what you did, what you expected and what happened instead,
 3. the relevant lines from the output (*Tools › Save output …*) – **remove names, paths and server names you do not want to publish**,
 4. for copy problems: the robocopy command shown in the "Robocopy command" tile.
+5. if nothing obvious went wrong: the lines from *Help › Open diagnostic log* around the time of the problem.
 
 Security problems: please do not open a public issue; use GitHub's private vulnerability reporting ("Security" tab of the repository).
 

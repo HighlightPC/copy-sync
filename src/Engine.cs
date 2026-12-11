@@ -430,7 +430,7 @@ namespace RobocopyUI
         {
             if (!IsWindows || p == null) return -1;
             try { return GetProcessIoCounters(p.Handle, out var c) ? (long)Math.Min(c.WriteTransferCount, long.MaxValue) : -1; }
-            catch { return -1; }
+            catch (Exception dx) { Diag.Ignored(dx); return -1; }
         }
 
         public static void Suspend(Process p)

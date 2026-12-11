@@ -27,7 +27,7 @@ namespace RobocopyUI
             MaximizeBox = MinimizeBox = false;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;
-            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception dx) { Diag.Ignored(dx); }
 
             heading = L.T(heading); info = L.T(info);
             W = Px(width); Pad = Px(24);

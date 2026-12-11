@@ -32,7 +32,7 @@ namespace RobocopyUI
 
         private static string CurrentUser()
         {
-            try { return System.Security.Principal.WindowsIdentity.GetCurrent().Name; } catch { return Environment.UserName; }
+            try { return System.Security.Principal.WindowsIdentity.GetCurrent().Name; } catch (Exception dx) { Diag.Ignored(dx); return Environment.UserName; }
         }
 
         // =====================================================================
@@ -104,7 +104,7 @@ namespace RobocopyUI
                                              Environment.GetEnvironmentVariable("ProgramW6432"), Environment.GetFolderPath(Environment.SpecialFolder.Windows) })
                     if (!string.IsNullOrEmpty(root) && f.StartsWith(root.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)) return true;
             }
-            catch { }
+            catch (Exception dx) { Diag.Ignored(dx); }
             return false;
         }
 
@@ -217,7 +217,7 @@ namespace RobocopyUI
             password = null;
             if (err != null)
             {
-                foreach (var (_, to) in copied) try { File.Delete(to); } catch { }
+                foreach (var (_, to) in copied) try { File.Delete(to); } catch (Exception dx) { Diag.Ignored(dx); }
                 Msg("Die Aufgabe konnte nicht " + (isNew ? "angelegt" : "gespeichert") + " werden:\n\n" + err +
                     (spec.WithoutLogon ? "\n\nHinweis: Stimmt das Kennwort? Das Konto braucht außerdem das Recht „Anmelden als Stapelverarbeitungsauftrag“ – Administratoren haben es." : ""),
                     MessageBoxIcon.Error);
@@ -226,20 +226,20 @@ namespace RobocopyUI
             try { opts.Save(TaskProfileDir, optBytes); }
             catch (Exception ex) { Log(">>> Die Optionen der Aufgabe konnten nicht gespeichert werden: " + ex.Message); }
             // Aufgabe aus einer Version bis 1.9: liegt jetzt im neuen Ordner der Aufgabenplanung – die alte entfernen
-            if (!duplicate) try { SchTasks.Delete(SchTasks.LegacyFolder + (renamed ? oldName : spec.Name)); } catch { }
+            if (!duplicate) try { SchTasks.Delete(SchTasks.LegacyFolder + (renamed ? oldName : spec.Name)); } catch (Exception dx) { Diag.Ignored(dx); }
 
             // Umbenannt: alte Aufgabe, altes Profil und alte Optionen entfernen – der Verlauf zieht mit um
             if (renamed && !duplicate)
             {
-                try { SchTasks.Delete(SchTasks.Folder + oldName); } catch { }
-                try { File.Delete(TaskOptions.FileFor(TaskProfileDir, oldName)); } catch { }
-                foreach (var (from, _) in copied) try { File.Delete(from); } catch { }
+                try { SchTasks.Delete(SchTasks.Folder + oldName); } catch (Exception dx) { Diag.Ignored(dx); }
+                try { File.Delete(TaskOptions.FileFor(TaskProfileDir, oldName)); } catch (Exception dx) { Diag.Ignored(dx); }
+                foreach (var (from, _) in copied) try { File.Delete(from); } catch (Exception dx) { Diag.Ignored(dx); }
                 try
                 {
                     string h1 = TaskOptions.HistoryFor(TaskProfileDir, oldName), h2 = TaskOptions.HistoryFor(TaskProfileDir, spec.Name);
                     if (File.Exists(h1)) { if (File.Exists(h2)) File.Delete(h2); File.Move(h1, h2); }
                 }
-                catch { }
+                catch (Exception dx) { Diag.Ignored(dx); }
             }
             if (editingTask != null && (renamed || string.Equals(editingTask, oldName ?? spec.Name, StringComparison.OrdinalIgnoreCase))) editingTask = spec.Name;
 
@@ -316,7 +316,7 @@ namespace RobocopyUI
                 var q = QueueFile.Load(QueuePath);
                 q.Profiles = profiles;
                 q.StopOnError = (t.Command ?? "").IndexOf("/stopp-bei-fehler", StringComparison.OrdinalIgnoreCase) >= 0;
-                try { q.Save(QueuePath); } catch { }
+                try { q.Save(QueuePath); } catch (Exception dx) { Diag.Ignored(dx); }
                 ShowQueue();
             }
             else Msg("In dieser Aufgabe wurde kein Profil gefunden:\n\n" + t.Command, MessageBoxIcon.Warning);
@@ -426,7 +426,7 @@ namespace RobocopyUI
                     string root = Path.GetPathRoot(dst);
                     if (!string.IsNullOrEmpty(root) && !Directory.Exists(root)) miss.Add(root);
                 }
-                catch { }
+                catch (Exception dx) { Diag.Ignored(dx); }
             }
             return miss.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         }
@@ -503,7 +503,7 @@ namespace RobocopyUI
                     return GetDiskFreeSpaceEx(p.EndsWith("\\") ? p : p + "\\", out ulong free, out _, out _) ? (long)Math.Min(free, long.MaxValue) : -1;
                 return new DriveInfo(Path.GetPathRoot(p)).AvailableFreeSpace;
             }
-            catch { return -1; }
+            catch (Exception dx) { Diag.Ignored(dx); return -1; }
         }
 
         private string CheckFreeSpace(TaskOptions t, List<Job> jobs)
@@ -531,8 +531,8 @@ namespace RobocopyUI
             psi.UseShellExecute = false; psi.CreateNoWindow = true;
             psi.RedirectStandardOutput = psi.RedirectStandardError = true;
             psi.RedirectStandardInput = true;
-            try { var enc = Robo.OemEncoding(); psi.StandardOutputEncoding = enc; psi.StandardErrorEncoding = enc; } catch { }
-            try { psi.WorkingDirectory = Path.GetDirectoryName(Application.ExecutablePath); } catch { }
+            try { var enc = Robo.OemEncoding(); psi.StandardOutputEncoding = enc; psi.StandardErrorEncoding = enc; } catch (Exception dx) { Diag.Ignored(dx); }
+            try { psi.WorkingDirectory = Path.GetDirectoryName(Application.ExecutablePath); } catch (Exception dx) { Diag.Ignored(dx); }
             var first = jobs.FirstOrDefault()?.Settings;
             psi.EnvironmentVariables["HPC_AUFGABE"] = t.Spec.Name;
             psi.EnvironmentVariables["HPC_QUELLE"] = first != null ? Robo.NormalizePath(first.Source) : "";
@@ -552,7 +552,7 @@ namespace RobocopyUI
                 p.OutputDataReceived += (o, e) => { if (e.Data != null) Log("    " + e.Data); };
                 p.ErrorDataReceived += (o, e) => { if (e.Data != null) Log("    " + e.Data); };
                 p.Start();
-                try { p.StandardInput.Close(); } catch { }
+                try { p.StandardInput.Close(); } catch (Exception dx) { Diag.Ignored(dx); }
                 p.BeginOutputReadLine();
                 p.BeginErrorReadLine();
                 bool post = res != null, killed = false;
@@ -567,7 +567,7 @@ namespace RobocopyUI
                     if (stop || DateTime.Now - t0 > maxTime)
                     {
                         if (!stop) Log($">>> Der Befehl „{label}“ läuft länger als 60 Minuten und wird beendet.");
-                        try { p.Kill(); } catch { }
+                        try { p.Kill(); } catch (Exception dx) { Diag.Ignored(dx); }
                         killed = true;
                         break;
                     }
@@ -650,7 +650,7 @@ namespace RobocopyUI
                     notify.ShowBalloonTip(15000, $"{AppName} – {name}", summary, ok ? (res.Color == Theme.Warning ? ToolTipIcon.Warning : ToolTipIcon.Info) : ToolTipIcon.Error);
                     notified = true;
                 }
-                catch { }
+                catch (Exception dx) { Diag.Ignored(dx); }
             }
 
             if (act) await DoAfterAction(t.AfterAction, summary);
@@ -670,14 +670,14 @@ namespace RobocopyUI
                 var dir = new DirectoryInfo(TaskLogDir(t.Spec.Name));
                 if (dir.Exists)
                     foreach (var f in dir.GetFiles("*.log").Where(f => f.LastWriteTime < limit))
-                        try { f.Delete(); n++; } catch { }
+                        try { f.Delete(); n++; } catch (Exception dx) { Diag.Ignored(dx); }
                 foreach (var r in TaskHistory.Load(TaskOptions.HistoryFor(TaskProfileDir, t.Spec.Name)).Runs.Where(r => r.StartTime < limit))
                 {
                     if (!TaskHistory.IsOutputFile(r.Report) || !File.Exists(r.Report)) continue;       // nur Berichte löschen, nichts anderes aus dem Verlauf
-                    try { File.Delete(r.Report); n++; } catch { }
+                    try { File.Delete(r.Report); n++; } catch (Exception dx) { Diag.Ignored(dx); }
                 }
             }
-            catch { }
+            catch (Exception dx) { Diag.Ignored(dx); }
             if (n > 0) Log($">>> Aufgeräumt: {Pl(n, "Protokoll/Bericht", "Protokolle/Berichte")} älter als {t.KeepDays} Tage gelöscht.");
         }
 
@@ -719,7 +719,7 @@ namespace RobocopyUI
                         : "Sie werden in {0} Sekunden abgemeldet.";
             if (Interactive)
             {
-                try { System.Media.SystemSounds.Exclamation.Play(); } catch { }
+                try { System.Media.SystemSounds.Exclamation.Play(); } catch (Exception dx) { Diag.Ignored(dx); }
                 using var dlg = new CountdownDialog(AfterText(action), summary + "\n\n" + what, 60);
                 var r = WindowState == FormWindowState.Minimized || !Visible ? dlg.ShowDialog() : dlg.ShowDialog(this);
                 if (r != DialogResult.OK)
@@ -771,7 +771,7 @@ namespace RobocopyUI
             try
             {
                 if (!Directory.Exists(TaskProfileDir)) return;            // noch nie etwas geplant
-                var tasks = await Task.Run(() => { try { return SchTasks.Query(); } catch { return new List<PlannedTask>(); } });
+                var tasks = await Task.Run(() => { try { return SchTasks.Query(); } catch (Exception dx) { Diag.Ignored(dx); return new List<PlannedTask>(); } });
                 var notes = TaskWarnings(tasks, TaskProfileDir, DateTime.Now);
                 if (notes.Count == 0 || busy || IsDisposed) return;
                 Log();
@@ -779,7 +779,7 @@ namespace RobocopyUI
                 Log("    Details und Protokolle: Ausführen › Geplante Aufgaben (Strg+G) › Verlauf");
                 SetStatus(notes.Count == 1 ? "Achtung – " + notes[0] : $"Achtung – {notes.Count} geplante Aufgaben brauchen Aufmerksamkeit (Strg+G).", Theme.Warning);
             }
-            catch { }
+            catch (Exception dx) { Diag.Ignored(dx); }
         }
 
         /// <summary>Aufgaben, deren letzter Lauf fehlschlug oder die länger nicht gelaufen sind (doppelter Rhythmus + 1 Tag).</summary>

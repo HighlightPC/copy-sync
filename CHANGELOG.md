@@ -10,6 +10,7 @@ The German release notes with all details ship with every release (`Neu-in-x.y.z
 
 ### Added
 - **The analysis before the copy shows how far it is:** "1,234 folders, 56,789 files scanned" – on large NAS folders it no longer looks as if the program hangs.
+- **Diagnostic log** (Help › Open diagnostic log): errors the program catches and skips – before, they disappeared without a trace – are written to `Protokolle\Diagnose.log` with the place in the program, at most 1 MB, only on this computer. Unexpected errors are recorded there with all details, also when a window shows them.
 - **Automated tests** for reading robocopy's output, the progress display, the delete guard, two-way sync, the command line and the version number (`tools/run_tests.sh`); they run for every change on GitHub.
 
 ## 2.0.1

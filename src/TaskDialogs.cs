@@ -600,8 +600,8 @@ namespace RobocopyUI
                 if (er != null) Warn("Die Aufgabe konnte nicht gelöscht werden:\n\n" + er);
                 else
                 {
-                    try { File.Delete(TaskOptions.FileFor(dir, t.Name)); } catch { }
-                    try { File.Delete(TaskOptions.HistoryFor(dir, t.Name)); } catch { }
+                    try { File.Delete(TaskOptions.FileFor(dir, t.Name)); } catch (Exception dx) { Diag.Ignored(dx); }
+                    try { File.Delete(TaskOptions.HistoryFor(dir, t.Name)); } catch (Exception dx) { Diag.Ignored(dx); }
                 }
                 await Reload(null);
             };

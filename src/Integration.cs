@@ -36,7 +36,7 @@ namespace RobocopyUI
                 try { if (CfGetSyncRootInfoByPath(probe, 0, buf, 64, out int _) == 0) return "Cloud-Abgleich"; }
                 finally { Marshal.FreeHGlobal(buf); }
             }
-            catch { }      // ältere Windows-Version ohne cldapi.dll, ungültiger Pfad …
+            catch (Exception dx) { Diag.Ignored(dx); }      // ältere Windows-Version ohne cldapi.dll, ungültiger Pfad …
             return null;
         }
 
@@ -63,7 +63,7 @@ namespace RobocopyUI
                             }
                     }
                 }
-                catch { }
+                catch (Exception dx) { Diag.Ignored(dx); }
             }
             FromRegistry(@"Software\Microsoft\OneDrive\Accounts", "UserFolder");
             FromRegistry(@"Software\SyncEngines\Providers\OneDrive", "MountPoint");     // auch synchronisierte SharePoint-Bibliotheken
@@ -194,7 +194,7 @@ namespace RobocopyUI
         public static void Refresh(string path)
         {
             if (Test || Environment.OSVersion.Platform != PlatformID.Win32NT) return;
-            try { SHChangeNotify(0x00002000, 0x0005, path.TrimEnd('\\', '/'), IntPtr.Zero); } catch { }      // SHCNE_UPDATEITEM, SHCNF_PATHW
+            try { SHChangeNotify(0x00002000, 0x0005, path.TrimEnd('\\', '/'), IntPtr.Zero); } catch (Exception dx) { Diag.Ignored(dx); }      // SHCNE_UPDATEITEM, SHCNF_PATHW
         }
 
         /// <summary>Merkt sich vor einer Datumsänderung, ob ein Ordner synchronisiert war, und stellt das danach wieder her.</summary>
@@ -248,7 +248,7 @@ namespace RobocopyUI
                 }
                 return true;
             }
-            catch { return false; }
+            catch (Exception dx) { Diag.Ignored(dx); return false; }
         }
 
         /// <summary>Alle Ordner unter „root“ (einschließlich root), tiefste zuerst. Nur-online-Ordner werden nicht geöffnet.</summary>
@@ -317,7 +317,7 @@ namespace RobocopyUI
                 string rest = m.Groups[2].Value.TrimStart('\\');
                 return sb.ToString().TrimEnd('\\') + (rest.Length > 0 ? "\\" + rest : "");
             }
-            catch { return p; }      // z. B. kein Windows
+            catch (Exception dx) { Diag.Ignored(dx); return p; }      // z. B. kein Windows
         }
 
         // ---------------------------------------------------------------------
@@ -373,7 +373,7 @@ namespace RobocopyUI
                     }
                 }
             }
-            catch { }
+            catch (Exception dx) { Diag.Ignored(dx); }
             return list.OrderBy(d => d.Letter).ToList();
         }
 
@@ -383,7 +383,7 @@ namespace RobocopyUI
             var have = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             if (TestMode) lock (testConnected) have.UnionWith(testConnected);
             else
-                try { foreach (var d in Environment.GetLogicalDrives()) if (d.Length >= 2) have.Add(d.Substring(0, 2)); } catch { }
+                try { foreach (var d in Environment.GetLogicalDrives()) if (d.Length >= 2) have.Add(d.Substring(0, 2)); } catch (Exception dx) { Diag.Ignored(dx); }
             return RememberedDrives().Where(d => !have.Contains(d.Letter)).ToList();
         }
 
@@ -425,7 +425,7 @@ namespace RobocopyUI
                     if (k != null) return k;
                 }
             }
-            catch { }
+            catch (Exception dx) { Diag.Ignored(dx); }
             return Registry.CurrentUser.OpenSubKey("Network");
         }
 
@@ -556,7 +556,7 @@ namespace RobocopyUI
                 using var k = Registry.CurrentUser.OpenSubKey(Keys[0].key + @"\command");
                 return k?.GetValue("") as string;
             }
-            catch { return null; }
+            catch (Exception dx) { Diag.Ignored(dx); return null; }
         }
 
         public static bool IsInstalled => Installed() != null;
@@ -579,7 +579,7 @@ namespace RobocopyUI
         public static void Uninstall()
         {
             foreach (var (key, _) in Keys)
-                try { Registry.CurrentUser.DeleteSubKeyTree(key, false); } catch { }
+                try { Registry.CurrentUser.DeleteSubKeyTree(key, false); } catch (Exception dx) { Diag.Ignored(dx); }
             RemoveLegacy();
         }
 
@@ -596,7 +596,7 @@ namespace RobocopyUI
                     Registry.CurrentUser.DeleteSubKeyTree(old, false);
                     any = true;
                 }
-                catch { }
+                catch (Exception dx) { Diag.Ignored(dx); }
             }
             return any;
         }

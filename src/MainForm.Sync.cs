@@ -407,7 +407,7 @@ namespace RobocopyUI
         private static bool WatchRootsThere(Settings s)
         {
             try { return WatchRoots(s).All(r => Directory.Exists(Robo.JoinRel(Robo.NormalizePath(r), ""))); }
-            catch { return false; }
+            catch (Exception dx) { Diag.Ignored(dx); return false; }
         }
 
         /// <summary>Überwachung einschalten. Ist das Laufwerk gerade nicht da, wird darauf gewartet.</summary>

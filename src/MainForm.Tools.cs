@@ -190,7 +190,7 @@ namespace RobocopyUI
         private async Task ConnectAutoProfiles()
         {
             List<NetProfile> auto;
-            try { auto = NetProfileFile.Load().Where(p => p.AutoConnect).ToList(); } catch { return; }
+            try { auto = NetProfileFile.Load().Where(p => p.AutoConnect).ToList(); } catch (Exception dx) { Diag.Ignored(dx); return; }
             foreach (var p in auto)
             {
                 var r = await Task.Run(() => NetLogin.IsConnected(p) ? (done: true, code: 0) : (done: false, code: NetLogin.Connect(p)));
@@ -275,7 +275,7 @@ namespace RobocopyUI
                 // Eintrag einer Version bis 1.9 (anderer Name): entfernen und neu eintragen
                 if (ShellMenu.RemoveLegacy() && !ShellMenu.IsInstalled && ExeLocationHint(exe) == null) ShellMenu.Install(exe);
             }
-            catch { }
+            catch (Exception dx) { Diag.Ignored(dx); }
             if (miShellMenu != null) miShellMenu.Checked = ShellMenu.IsInstalled;
         }
 

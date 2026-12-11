@@ -14,7 +14,7 @@ namespace RobocopyUI
             cli = CliOptions.Parse(args);
             // Vom Installer aufgerufen: geplante Aufgaben auf diese exe umstellen – nie ein Fenster, auch nicht bei Fehlern.
             if (cli.Retarget) return RetargetQuietly();
-            if (cli.SetAlwaysAdmin) { try { AppPrefs.Current.AlwaysAdmin = true; AppPrefs.Current.Save(); } catch { } }
+            if (cli.SetAlwaysAdmin) { try { AppPrefs.Current.AlwaysAdmin = true; AppPrefs.Current.Save(); } catch (Exception dx) { Diag.Ignored(dx); } }
             // „Immer als Administrator starten“: nur beim Öffnen von Hand – automatische Läufe und geplante Aufgaben bleiben, wie sie sind.
             if (AppPrefs.Current.AlwaysAdmin && !cli.Start && !cli.DryRun && !cli.Exit && !cli.Minimized && !cli.Help && !cli.Restart
                 && Environment.OSVersion.Platform == PlatformID.Win32NT && !Robo.IsAdmin())
@@ -27,7 +27,7 @@ namespace RobocopyUI
                     { UseShellExecute = true, Verb = "runas", WorkingDirectory = Path.GetDirectoryName(Application.ExecutablePath) });
                     return 0;
                 }
-                catch { /* Bestätigung abgelehnt oder nicht möglich: ohne Administratorrechte weiter */ }
+                catch (Exception dx) { Diag.Ignored(dx); /* Bestätigung abgelehnt oder nicht möglich: ohne Administratorrechte weiter */ }
             }
             Theme.Apply(AppPrefs.Current.Design, AppPrefs.Current.Dark);
             L.Load(AppPrefs.Current.Language);
@@ -80,11 +80,12 @@ namespace RobocopyUI
                 Directory.CreateDirectory(dir);
                 File.AppendAllText(Path.Combine(dir, "Fehler.log"), $"{DateTime.Now:dd.MM.yyyy HH:mm:ss}  {text}\r\n\r\n");
             }
-            catch { }
+            catch (Exception dx) { Diag.Ignored(dx); }
         }
 
         private static void ShowError(Exception ex)
         {
+            Diag.Error("Unerwarteter Fehler", ex);
             // Unbeaufsichtigt (Aufgabenplanung): kein Fenster, das niemand schließt – Fehler protokollieren und beenden
             if (cli != null && cli.Start && cli.Exit)
             {
@@ -94,10 +95,11 @@ namespace RobocopyUI
                     Directory.CreateDirectory(dir);
                     File.AppendAllText(Path.Combine(dir, "Fehler.log"), $"{DateTime.Now:dd.MM.yyyy HH:mm:ss}  {ex}\r\n\r\n");
                 }
-                catch { }
+                catch (Exception dx) { Diag.Ignored(dx); }
                 Environment.Exit(16);
             }
-            MessageBox.Show("Unerwarteter Fehler:\n\n" + (ex?.Message ?? "unbekannt"), "HPC Copy&Sync",
+            MessageBox.Show(L.T("Unerwarteter Fehler:\n\n" + (ex?.Message ?? "unbekannt")) + "\n\n" +
+                            L.T("Einzelheiten stehen im Diagnoseprotokoll (Hilfe › Diagnoseprotokoll öffnen)."), "HPC Copy&Sync",
                             MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }

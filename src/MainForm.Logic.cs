@@ -154,7 +154,7 @@ namespace RobocopyUI
 
         private void SaveLast(Settings s)
         {
-            try { s.Save(CfgFile); } catch { }
+            try { s.Save(CfgFile); } catch (Exception dx) { Diag.Ignored(dx); }
         }
 
         // =====================================================================
@@ -401,7 +401,7 @@ namespace RobocopyUI
                     if (runPriority == "Low") p.PriorityClass = ProcessPriorityClass.BelowNormal;
                     else if (runPriority == "Idle") p.PriorityClass = ProcessPriorityClass.Idle;
                 }
-                catch { }
+                catch (Exception dx) { Diag.Ignored(dx); }
                 UpdatePauseUi();
                 p.BeginOutputReadLine();
                 p.BeginErrorReadLine();
@@ -424,8 +424,8 @@ namespace RobocopyUI
         /// <summary>Pfad zum Vergleichen: Netzlaufwerk als UNC, vollständig aufgelöst („..“, „/“), mit Trennzeichen am Ende.</summary>
         private static string ComparePath(string p)
         {
-            try { p = NetShare.ToUnc(p) ?? p; } catch { }
-            if (Path.DirectorySeparatorChar == '\\') try { p = Path.GetFullPath(p.Replace('/', '\\')); } catch { }
+            try { p = NetShare.ToUnc(p) ?? p; } catch (Exception dx) { Diag.Ignored(dx); }
+            if (Path.DirectorySeparatorChar == '\\') try { p = Path.GetFullPath(p.Replace('/', '\\')); } catch (Exception dx) { Diag.Ignored(dx); }
             return p.TrimEnd('\\', Robo.Sep) + Robo.Sep;
         }
 
@@ -1064,7 +1064,7 @@ namespace RobocopyUI
                         FlashWindowEx(ref fi);
                     }
                 }
-                catch { }
+                catch (Exception dx) { Diag.Ignored(dx); }
             }
             if (s.AfterRun == "Shutdown" && !dryRun)
             {
@@ -1100,11 +1100,11 @@ namespace RobocopyUI
             {
                 if (p != null && !p.HasExited)
                 {
-                    if (paused) { try { ProcessControl.Resume(p); } catch { } }
+                    if (paused) { try { ProcessControl.Resume(p); } catch (Exception dx) { Diag.Ignored(dx); } }
                     p.Kill();
                 }
             }
-            catch { }
+            catch (Exception dx) { Diag.Ignored(dx); }
             SetStatus("Wird abgebrochen …", Theme.Warning);
         }
 
@@ -1115,7 +1115,7 @@ namespace RobocopyUI
         {
             if (busy) return;
             string clip = "";
-            try { if (Clipboard.ContainsText()) clip = Clipboard.GetText(); } catch { }
+            try { if (Clipboard.ContainsText()) clip = Clipboard.GetText(); } catch (Exception dx) { Diag.Ignored(dx); }
             if (clip.IndexOf("robocopy", StringComparison.OrdinalIgnoreCase) < 0) clip = "";
             string text = InputDialog.Show(this, "Robocopy-Befehl einfügen",
                 "Einen vorhandenen robocopy-Befehl einfügen, z. B. aus einer .bat-Datei. Quelle, Ziel und Optionen werden übernommen – " +
@@ -1427,7 +1427,7 @@ namespace RobocopyUI
 
         private void CopyCommand()
         {
-            try { Clipboard.SetText(tbCommand.Text); SetStatus("Robocopy-Befehl in die Zwischenablage kopiert."); } catch { }
+            try { Clipboard.SetText(tbCommand.Text); SetStatus("Robocopy-Befehl in die Zwischenablage kopiert."); } catch (Exception dx) { Diag.Ignored(dx); }
         }
 
         private void SaveOutput()

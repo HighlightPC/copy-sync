@@ -196,15 +196,15 @@ namespace RobocopyUI
 
         public static Encoding OemEncoding()
         {
-            try { return Encoding.GetEncoding((int)GetOEMCP()); } catch { }
-            try { return Encoding.GetEncoding(850); } catch { }
+            try { return Encoding.GetEncoding((int)GetOEMCP()); } catch (Exception dx) { Diag.Ignored(dx); }
+            try { return Encoding.GetEncoding(850); } catch (Exception dx) { Diag.Ignored(dx); }
             return Encoding.Default;
         }
 
         public static bool IsAdmin()
         {
             try { return new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator); }
-            catch { return false; }
+            catch (Exception dx) { Diag.Ignored(dx); return false; }
         }
 
         public static string NormalizePath(string p)
@@ -233,14 +233,14 @@ namespace RobocopyUI
         /// <summary>Programm aus System32 mit vollem Pfad (nicht über den Suchpfad – dort könnte eine fremde Datei gleichen Namens liegen).</summary>
         public static string SysExe(string name)
         {
-            try { string p = Path.Combine(Environment.SystemDirectory, name); if (File.Exists(p)) return p; } catch { }
+            try { string p = Path.Combine(Environment.SystemDirectory, name); if (File.Exists(p)) return p; } catch (Exception dx) { Diag.Ignored(dx); }
             return name;
         }
 
         /// <summary>Programm aus dem Windows-Ordner mit vollem Pfad (explorer.exe).</summary>
         public static string WinExe(string name)
         {
-            try { string p = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), name); if (File.Exists(p)) return p; } catch { }
+            try { string p = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), name); if (File.Exists(p)) return p; } catch (Exception dx) { Diag.Ignored(dx); }
             return name;
         }
 
@@ -362,11 +362,11 @@ namespace RobocopyUI
                         { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = OemEncoding() };
                         using var p = System.Diagnostics.Process.Start(psi);
                         var read = p.StandardOutput.ReadToEndAsync();
-                        if (!p.WaitForExit(5000)) { try { p.Kill(); } catch { } }
+                        if (!p.WaitForExit(5000)) { try { p.Kill(); } catch (Exception dx) { Diag.Ignored(dx); } }
                         else ok = read.Wait(2000) && read.Result.IndexOf("/IORATE", StringComparison.OrdinalIgnoreCase) >= 0;
                     }
                 }
-                catch { }
+                catch (Exception dx) { Diag.Ignored(dx); }
                 ioRate = ok;
                 return ok;
             }
@@ -454,7 +454,7 @@ namespace RobocopyUI
                 try
                 {
                     bool wasSync = false;
-                    if (keep != null) try { wasSync = keep.Before(p); } catch { }
+                    if (keep != null) try { wasSync = keep.Before(p); } catch (Exception dx) { Diag.Ignored(dx); }
                     // Ein Zugriff je Ordner statt vier (Prüfen + drei Zeitstempel). Gelingt das nicht, der bisherige Weg.
                     int rc = 1;
                     if (native) try { rc = CloudState.SetDirTimes(p, e.C, e.W, e.A); } catch { rc = 1; }
@@ -467,7 +467,7 @@ namespace RobocopyUI
                         Directory.SetLastAccessTimeUtc(p, e.A);
                     }
                     ok++;
-                    if (wasSync) try { keep.After(p); } catch { }
+                    if (wasSync) try { keep.After(p); } catch (Exception dx) { Diag.Ignored(dx); }
                 }
                 catch (Exception ex)
                 {
@@ -490,7 +490,7 @@ namespace RobocopyUI
                     var di = new DirectoryInfo(JoinRel(destRoot, e.Rel));
                     if (di.Exists && Math.Abs((di.LastWriteTimeUtc - e.W).TotalSeconds) > tolSeconds) changed.Add(e);
                 }
-                catch { }
+                catch (Exception dx) { Diag.Ignored(dx); }
             }
             return changed;
         }

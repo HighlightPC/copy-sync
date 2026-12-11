@@ -560,5 +560,8 @@ Im Ordner `%APPDATA%\HPC CopySync`. Bei der portablen Version im Ordner `Daten` 
 **Wo finde ich die Protokolle?**
 **Extras › Protokolle öffnen**.
 
+**Etwas funktioniert nicht, aber es erscheint keine Fehlermeldung.**
+Fehler, die das Programm abfängt und übergeht, schreibt es ins **Diagnoseprotokoll**: **Hilfe › Diagnoseprotokoll öffnen**. Die Datei `Diagnose.log` liegt im Ordner `Protokolle` bei den Einstellungen und bleibt auf Ihrem Rechner – es wird nichts verschickt. Für eine Fehlermeldung an uns hängen Sie die Datei an. Sie kann Ordner- und Dateinamen enthalten; entfernen Sie vorher, was Sie nicht weitergeben möchten.
+
 **Kostet das Programm etwas?**
 Nein. Copy&Sync ist Open Source (Lizenz GPL-3.0) und kostenlos – auch für die Nutzung im Unternehmen.

@@ -65,9 +65,9 @@ namespace RobocopyUI
                         return p;
                     }
             }
-            catch { }
+            catch (Exception dx) { Diag.Ignored(dx); }
             var fresh = new AppPrefs();
-            try { if (!File.Exists(path)) fresh.Language = FirstRunLanguage(); } catch { }
+            try { if (!File.Exists(path)) fresh.Language = FirstRunLanguage(); } catch (Exception dx) { Diag.Ignored(dx); }
             return fresh;
         }
 
@@ -84,9 +84,9 @@ namespace RobocopyUI
                         using (var k = hive.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\HPCCopySync"))
                             if (k?.GetValue("SetupLanguage") is string s && (s == "de" || s == "en")) return s;
             }
-            catch { }
+            catch (Exception dx) { Diag.Ignored(dx); }
             try { return System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "de" ? "de" : "en"; }
-            catch { return "de"; }
+            catch (Exception dx) { Diag.Ignored(dx); return "de"; }
         }
 
         public void Save(string path = null)

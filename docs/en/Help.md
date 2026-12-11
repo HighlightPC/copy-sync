@@ -560,5 +560,8 @@ In the folder `%APPDATA%\HPC CopySync`. For the portable version in the `Daten` 
 **Where do I find the logs?**
 **Tools › Open logs**.
 
+**Something does not work, but no error message appears.**
+Errors that the program catches and skips are written to the **diagnostic log**: **Help › Open diagnostic log**. The file `Diagnose.log` is in the `Protokolle` folder next to the settings and stays on your computer – nothing is sent anywhere. Attach the file when you report a problem to us. It can contain folder and file names; remove anything you do not want to share first.
+
 **Does the program cost anything?**
 No. Copy&Sync is open source (GPL-3.0 license) and free of charge – also for use in a company.
