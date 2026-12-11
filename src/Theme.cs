@@ -17,7 +17,7 @@ namespace RobocopyUI
         public static Color Accent = Hex("#e3262f"), AccentHover = Hex("#c81f27");      // roter Puls im Logo
         public static Color Success, Warning, Error, Disabled, DangerSoft;
         public static Color ModeMove, ModeMoveSoft, ModeSync, ModeSyncSoft;     // Bernstein (Verschieben), Violett (Synchronisieren)
-        public static Color ModeTwoWay, ModeTwoWaySoft;                         // Petrol (Abgleichen)
+        public static Color ModeTwoWay, ModeTwoWaySoft;                         // Blau, im Design Ozean Petrol (Abgleichen)
         public static bool PopupsRounded;                                       // Windows 11 rundet die Menüs selbst
         public static bool IsDark;
         public static string Design = "HPC";
@@ -50,7 +50,9 @@ namespace RobocopyUI
             Disabled = Hex(dark ? "#5d6b66" : "#a9b8b2"); DangerSoft = Hex(dark ? "#3a2020" : "#fdf0f0");
             ModeMove = Hex(dark ? "#e79a45" : "#d9822b"); ModeMoveSoft = Hex(dark ? "#35281a" : "#fdf3e6");
             ModeSync = Hex(dark ? "#a48ae8" : "#7a5ac8"); ModeSyncSoft = Hex(dark ? "#2a2440" : "#f2eefb");
-            ModeTwoWay = Hex(dark ? "#3fb8ad" : "#0e8f86"); ModeTwoWaySoft = Hex(dark ? "#17302e" : "#e6f6f4");
+            // Abgleichen: Blau, damit es sich klar vom grünen Kopieren abhebt; im blauen Design „Ozean“ stattdessen Petrol.
+            if (Design == "Ozean") { ModeTwoWay = Hex(dark ? "#3fb8ad" : "#0e8f86"); ModeTwoWaySoft = Hex(dark ? "#17302e" : "#e6f6f4"); }
+            else { ModeTwoWay = Hex(dark ? "#5c9cf0" : "#2563c9"); ModeTwoWaySoft = Hex(dark ? "#1a2a40" : "#e8f0fc"); }
         }
 
         public static Color ConsoleColor(LineKind k)
@@ -663,7 +665,7 @@ namespace RobocopyUI
         private readonly Font titleFont = Theme.SemiBold(10f), descFont = Theme.Regular(8.5f);
         private bool hover;
 
-        /// <summary>tone: 0 = Grundfarbe (Kopieren), 1 = Bernstein (Verschieben), 2 = Violett (Synchronisieren), 3 = Petrol (Abgleichen).</summary>
+        /// <summary>tone: 0 = Grundfarbe (Kopieren), 1 = Bernstein (Verschieben), 2 = Violett (Synchronisieren), 3 = Blau/Petrol (Abgleichen).</summary>
         public ModeTile(string title, string description, int tone = 0)
         {
             Text = L.T(title); this.description = L.T(description); this.tone = tone;

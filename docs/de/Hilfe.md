@@ -107,7 +107,7 @@ Ein Netzlaufwerk geben Sie so an: mit Laufwerksbuchstaben (`Z:\Backup`) oder als
 | **Synchronisieren** | Das Ziel wird ein genaues Abbild der Quelle. | bleibt alles | Überzähliges wird **gelöscht** |
 | **Abgleichen** | Beide Ordner kommen auf denselben Stand – in beide Richtungen. Die neuere Datei gewinnt. | Neues aus dem Ziel kommt dazu | Neues aus der Quelle kommt dazu |
 
-Verschieben ist orange markiert, Synchronisieren violett, Abgleichen petrol – so sehen Sie auf einen Blick, welcher Modus gewählt ist.
+Verschieben ist orange markiert, Synchronisieren violett, Abgleichen blau (im blauen Design „Ozean“ petrol) – so sehen Sie auf einen Blick, welcher Modus gewählt ist.
 
 > [!WARNING]
 > **Verschieben** und **Synchronisieren** löschen Dateien. Das Programm fragt deshalb vor dem Start nach. Machen Sie vorher einen Testlauf (F6).

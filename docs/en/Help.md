@@ -107,7 +107,7 @@ A network drive is entered like this: with a drive letter (`Z:\Backup`) or as a 
 | **Synchronize** | The destination becomes an exact image of the source. | everything stays | extra items are **deleted** |
 | **Two-way sync** | Both folders are brought to the same state – in both directions. The newer file wins. | new items from the destination are added | new items from the source are added |
 
-Move is marked in orange, Synchronize in violet, Two-way sync in teal – so you can see at a glance which mode is active.
+Move is marked in orange, Synchronize in violet, Two-way sync in blue (teal in the blue "Ocean" design) – so you can see at a glance which mode is active.
 
 > [!WARNING]
 > **Move** and **Synchronize** delete files. That is why the program asks before starting. Do a test run first (F6).

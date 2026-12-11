@@ -3,6 +3,11 @@
 All notable changes to HPC Copy&Sync. The newest version comes first.
 The German release notes with all details ship with every release (`Neu-in-x.y.z.txt`).
 
+## Unreleased
+
+### Changed
+- **Two-way sync is now marked in blue** instead of teal, so it is clearly distinct from Copy (green). In the blue "Ocean" design it stays teal.
+
 ## 2.0.1
 
 ### Fixed
