@@ -250,7 +250,8 @@ namespace RobocopyUI
                 async Task<List<string>> List(Settings x)
                 {
                     var lines = new List<string>();
-                    int code = await RunRobocopy(Versioner.BuildListArgs(x), l => { lock (lines) lines.Add(l); });
+                    var sp = scanProgress = new ScanProgress();
+                    int code = await RunRobocopy(Versioner.BuildListArgs(x), l => { sp.Feed(l); lock (lines) lines.Add(l); });
                     if (code >= 16 && !stopRequested) problem = "robocopy konnte Quelle oder Ziel nicht auflisten (Exitcode " + code + ").";
                     return lines;
                 }
@@ -406,7 +407,7 @@ namespace RobocopyUI
         private static bool WatchRootsThere(Settings s)
         {
             try { return WatchRoots(s).All(r => Directory.Exists(Robo.JoinRel(Robo.NormalizePath(r), ""))); }
-            catch { return false; }
+            catch (Exception dx) { Diag.Ignored(dx); return false; }
         }
 
         /// <summary>Überwachung einschalten. Ist das Laufwerk gerade nicht da, wird darauf gewartet.</summary>

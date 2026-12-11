@@ -3,6 +3,19 @@
 All notable changes to HPC Copy&Sync. The newest version comes first.
 The German release notes with all details ship with every release (`Neu-in-x.y.z.txt`).
 
+## Unreleased
+
+### Fixed
+- **Progress after a retry:** when robocopy copies a file again after an error (e.g. a network interruption), the bytes of the failed attempt no longer count. Before, percent and remaining time could run ahead. A file that fails after all retries no longer counts as copied during the run. The display never runs backwards.
+
+### Added
+- **The analysis before the copy shows how far it is:** "1,234 folders, 56,789 files scanned" – on large NAS folders it no longer looks as if the program hangs.
+- **Report by e-mail after scheduled tasks** (task › Notifications › E-mail: on error or always) – proof of the backup with the result of each job and the report attached (HTML, or the PDF the profile saves). Outgoing mail is set up once under Settings › E-mail, with a test message; the password is kept by the Windows Credential Manager. SMTP with STARTTLS (port 587).
+- **Microsoft 365 and Gmail with modern authentication (OAuth 2.0)** for the e-mail report: choose the provider, sign in once in the browser (multi-factor authentication works as usual) and allow sending. No password or app password is stored; the program may only send mail, not read it. Sending uses Microsoft Graph and the Gmail API instead of SMTP, so it keeps working after Microsoft switches off password sign-in for SMTP (from the end of 2026). The permission is stored encrypted with Windows (DPAPI) for the current Windows account. Own app registrations can be entered (see `docs/EMAIL-OAUTH.md`).
+- **Notice of new versions:** once a week the program asks GitHub for the latest release and offers to open the download page (Settings › Start › "Check for new versions", on by default; Help › Check for a new version). Nothing is installed automatically; each new version is announced only once.
+- **Diagnostic log** (Help › Open diagnostic log): errors the program catches and skips – before, they disappeared without a trace – are written to `Protokolle\Diagnose.log` with the place in the program, at most 1 MB, only on this computer. Unexpected errors are recorded there with all details, also when a window shows them.
+- **Automated tests** for reading robocopy's output, the progress display, the delete guard, two-way sync, the command line and the version number (`tools/run_tests.sh`); they run for every change on GitHub.
+
 ## 2.0.1
 
 ### Fixed

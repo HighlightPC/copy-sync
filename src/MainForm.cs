@@ -140,7 +140,7 @@ namespace RobocopyUI
             Font = Theme.Regular(9.75f);
             Text = AppName + " – Kopieren mit Original-Zeitstempeln";
             BackColor = Theme.Surface;
-            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception dx) { Diag.Ignored(dx); }
             var wa = Screen.PrimaryScreen.WorkingArea;
             Size = new Size(Math.Min(Px(1320), wa.Width - 20), Math.Min(Px(920), wa.Height - 20));
             MinimumSize = new Size(Math.Min(Px(1000), wa.Width), Math.Min(Px(640), wa.Height));
@@ -164,7 +164,7 @@ namespace RobocopyUI
 
             MigrateOldSettings();
             var initial = new Settings();
-            if (File.Exists(CfgFile)) { try { initial = Settings.Load(CfgFile); } catch { } }
+            if (File.Exists(CfgFile)) { try { initial = Settings.Load(CfgFile); } catch (Exception dx) { Diag.Ignored(dx); } }
             ApplySettings(initial);
             SyncShellMenu();
             SetBusy(false);
@@ -209,7 +209,7 @@ namespace RobocopyUI
         {
             base.OnLoad(e);
             // dunkle Scrollbalken für Konsole und Befehlsvorschau (Windows 10 1809+)
-            try { SetWindowTheme(tbOutput.Handle, "DarkMode_Explorer", null); SetWindowTheme(tbCommand.Handle, "DarkMode_Explorer", null); } catch { }
+            try { SetWindowTheme(tbOutput.Handle, "DarkMode_Explorer", null); SetWindowTheme(tbCommand.Handle, "DarkMode_Explorer", null); } catch (Exception dx) { Diag.Ignored(dx); }
         }
 
         // =====================================================================
@@ -239,7 +239,7 @@ namespace RobocopyUI
                 foreach (var f in Directory.GetFiles(OldCfgDir, "*.json"))
                     File.Copy(f, Path.Combine(CfgDir, Path.GetFileName(f)), false);
             }
-            catch { }
+            catch (Exception dx) { Diag.Ignored(dx); }
         }
 
         private static NumericUpDown NewNum(int min, int max, int value) => new NumericUpDown
@@ -355,7 +355,7 @@ namespace RobocopyUI
                 var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("hpc-logo-white.png");
                 return s == null ? null : Image.FromStream(s);
             }
-            catch { return null; }
+            catch (Exception dx) { Diag.Ignored(dx); return null; }
         }
 
         // =====================================================================
@@ -744,6 +744,8 @@ namespace RobocopyUI
             AddMenu(mHelp.DropDownItems, "Robocopy-&Exitcodes", ShowExitCodeHelp);
             AddMenu(mHelp.DropDownItems, "&Befehlszeile und Aufgabenplanung", ShowCliHelp);
             mHelp.DropDownItems.Add(new ToolStripSeparator());
+            AddMenu(mHelp.DropDownItems, "Nach neuer &Version suchen", () => { _ = CheckForUpdate(true); });
+            AddMenu(mHelp.DropDownItems, "&Diagnoseprotokoll öffnen", OpenDiagnostics);
             AddMenu(mHelp.DropDownItems, "&Über …", ShowAbout);
 
             HpcMenuRenderer.Style(menu);
@@ -1123,7 +1125,7 @@ namespace RobocopyUI
         private static void SetRedraw(Control c, bool on)
         {
             if (!ProcessControl.IsWindows) return;
-            try { SendMessage(c.Handle, 0x000B /* WM_SETREDRAW */, (IntPtr)(on ? 1 : 0), IntPtr.Zero); if (on) c.Invalidate(); } catch { }
+            try { SendMessage(c.Handle, 0x000B /* WM_SETREDRAW */, (IntPtr)(on ? 1 : 0), IntPtr.Zero); if (on) c.Invalidate(); } catch (Exception dx) { Diag.Ignored(dx); }
         }
 
         private void SetStatus(string text, Color? color = null) => statusBar.Set(text, color ?? Theme.Primary);

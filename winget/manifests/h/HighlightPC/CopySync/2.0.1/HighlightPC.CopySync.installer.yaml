@@ -1,0 +1,45 @@
+# Created with tools/winget_manifest.py
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+
+PackageIdentifier: HighlightPC.CopySync
+PackageVersion: 2.0.1
+MinimumOSVersion: 10.0.0.0
+InstallerType: exe
+InstallModes:
+  - interactive
+  - silent
+  - silentWithProgress
+UpgradeBehavior: install
+ProductCode: HPCCopySync
+ExpectedReturnCodes:
+  - InstallerReturnCode: 3
+    ReturnResponse: packageInUse
+ReleaseDate: 2026-12-10
+Installers:
+  - Architecture: neutral
+    Scope: machine
+    InstallerUrl: https://github.com/HighlightPC/copy-sync/releases/download/v2.0.1/HPC-CopySync-Setup-2.0.1.exe
+    InstallerSha256: 65583C25F62E8E230132A17109BDAF3CC0AB4C173D76AF5FEB96DE601DFADB84
+    ElevationRequirement: elevatesSelf
+    InstallerSwitches:
+      Silent: /still /alle
+      SilentWithProgress: /still /alle
+    AppsAndFeaturesEntries:
+      - DisplayName: HPC Copy&Sync
+        Publisher: Highlight PC
+        DisplayVersion: 2.0.1
+        ProductCode: HPCCopySync
+  - Architecture: neutral
+    Scope: user
+    InstallerUrl: https://github.com/HighlightPC/copy-sync/releases/download/v2.0.1/HPC-CopySync-Setup-2.0.1.exe
+    InstallerSha256: 65583C25F62E8E230132A17109BDAF3CC0AB4C173D76AF5FEB96DE601DFADB84
+    InstallerSwitches:
+      Silent: /still /ich
+      SilentWithProgress: /still /ich
+    AppsAndFeaturesEntries:
+      - DisplayName: HPC Copy&Sync
+        Publisher: Highlight PC
+        DisplayVersion: 2.0.1
+        ProductCode: HPCCopySync
+ManifestType: installer
+ManifestVersion: 1.10.0

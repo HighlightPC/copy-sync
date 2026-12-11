@@ -45,7 +45,7 @@ namespace RobocopyUI
                 foreach (var p in list) { p.Name ??= ""; p.Share ??= ""; p.Letter ??= ""; p.User ??= ""; }
                 return list.Where(p => p.Name.Length > 0 && NetShare.ShareRoot(p.Share) != null).ToList();
             }
-            catch { return new List<NetProfile>(); }
+            catch (Exception dx) { Diag.Ignored(dx); return new List<NetProfile>(); }
         }
 
         public static void Save(List<NetProfile> profiles)
@@ -151,8 +151,8 @@ namespace RobocopyUI
                 var c = (CREDENTIAL)Marshal.PtrToStructure(ptr, typeof(CREDENTIAL));
                 return c.CredentialBlob == IntPtr.Zero || c.CredentialBlobSize <= 0 ? "" : Marshal.PtrToStringUni(c.CredentialBlob, c.CredentialBlobSize / 2);
             }
-            catch { return null; }
-            finally { if (ptr != IntPtr.Zero) try { CredFree(ptr); } catch { } }
+            catch (Exception dx) { Diag.Ignored(dx); return null; }
+            finally { if (ptr != IntPtr.Zero) try { CredFree(ptr); } catch (Exception dx) { Diag.Ignored(dx); } }
         }
 
         public static bool HasPassword(string name) => ReadPassword(name) != null;
@@ -160,8 +160,8 @@ namespace RobocopyUI
         public static void DeletePassword(string name)
         {
             if (NetShare.TestMode) { lock (testPasswords) testPasswords.Remove(name); return; }
-            try { CredDelete(TargetPrefix + name, Generic, 0); } catch { }
-            try { CredDelete(LegacyPrefix + name, Generic, 0); } catch { }
+            try { CredDelete(TargetPrefix + name, Generic, 0); } catch (Exception dx) { Diag.Ignored(dx); }
+            try { CredDelete(LegacyPrefix + name, Generic, 0); } catch (Exception dx) { Diag.Ignored(dx); }
         }
 
         /// <summary>Besteht die Verbindung? Mit Buchstabe: der Buchstabe zeigt auf diese Freigabe; sonst: die Freigabe ist erreichbar.
@@ -175,7 +175,7 @@ namespace RobocopyUI
                 if (!Directory.Exists(p.Letter + "\\")) return false;
                 return string.Equals(NetShare.ToUnc(p.Letter + "\\").TrimEnd('\\'), p.Share.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
             }
-            catch { return false; }
+            catch (Exception dx) { Diag.Ignored(dx); return false; }
         }
 
         /// <summary>Verbinden – nur für diese Windows-Sitzung, nichts wird dauerhaft in Windows eingetragen. Rückgabe: 0 oder der Windows-Fehler.</summary>
@@ -223,8 +223,8 @@ namespace RobocopyUI
         {
             foreach (var o in all.Where(o => string.Equals(o.Server, p.Server, StringComparison.OrdinalIgnoreCase))) Disconnect(o);
             if (NetShare.TestMode) return;
-            try { WNetCancelConnection2(p.Share, 0, false); } catch { }
-            try { WNetCancelConnection2(@"\\" + p.Server + @"\IPC$", 0, false); } catch { }
+            try { WNetCancelConnection2(p.Share, 0, false); } catch (Exception dx) { Diag.Ignored(dx); }
+            try { WNetCancelConnection2(@"\\" + p.Server + @"\IPC$", 0, false); } catch (Exception dx) { Diag.Ignored(dx); }
         }
     }
 
