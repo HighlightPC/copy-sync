@@ -27,6 +27,10 @@
     <Reference Include="System.Management" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Die automatischen Tests (tests/) dürfen auch interne Klassen prüfen -->
+    <InternalsVisibleTo Include="HPC-CopySync.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <EmbeddedResource Include="hpc-logo-white.png" LogicalName="hpc-logo-white.png" />
     <EmbeddedResource Include="Sprachen\en.lang.json" LogicalName="en.lang.json" />
     <EmbeddedResource Include="Hilfe\hilfe-de.html" LogicalName="hilfe-de.html" />

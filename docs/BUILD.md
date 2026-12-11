@@ -75,7 +75,30 @@ The generated HTML files are checked in so that the program can be built without
 
 ## Testing
 
-There is no automated test suite in the repository yet. Before a release, please check at least:
+### Automated tests
+
+The folder `tests/` holds a small test program without external packages. It checks the parts that decide what is shown and what is deleted:
+
+- reading robocopy's output (summary in German and English, sizes like `1,5 g`, file, folder, percent and error lines),
+- the live progress (files, bytes, progress within a file, with and without `/MT`),
+- delete guard, two-way sync with deletions, robocopy switches per mode, reading a robocopy command,
+- the program's command line and exit codes,
+- the same version number in every place (see "Publishing a release").
+
+Run them with
+
+```
+tools/run_tests.sh            # all tests
+tools/run_tests.sh Fortschritt   # only tests whose name contains "Fortschritt"
+```
+
+On Windows (Git Bash) the test program runs directly; on Linux and macOS it needs Mono (`mono-runtime` plus `libmono-system-windows-forms4.0-cil`, `libmono-system-runtime-serialization4.0-cil` and `libmono-system-management4.0-cil` on Ubuntu). GitHub Actions runs the tests for every pull request and every push; a failing test stops the build and therefore the release.
+
+New robocopy output belongs in `tests/RoboOutput.cs` – as robocopy prints it, with anonymous paths.
+
+### Manual check on Windows before a release
+
+The tests use recorded robocopy output. Before a release, please check at least:
 
 1. a test run and a real run for Copy, Move and Synchronize with a small test folder,
 2. that file and folder dates in the destination match the source,
@@ -85,7 +108,7 @@ There is no automated test suite in the repository yet. Before a release, please
 
 Useful for automated checks: the environment variable `HPC_COPYSYNC_HELP_NOOPEN=1` prevents the help from opening a browser.
 
-Development and the automated checks so far were done on Linux with Mono and a simulated `robocopy`; the publisher tests every release manually on Windows. Features that depend on Windows itself (Task Scheduler, OneDrive, native scroll bars, rounded menus on Windows 11) cannot be checked on Linux – please test changes in these areas on real Windows.
+Features that depend on Windows itself (Task Scheduler, OneDrive, native scroll bars, rounded menus on Windows 11) cannot be checked on Linux – please test changes in these areas on real Windows.
 
 ## Publishing a release
 
@@ -93,4 +116,5 @@ Releases are published by GitHub Actions on `main`:
 
 1. Raise the version (`src/RobocopyUI.csproj`, `setup/Setup.csproj`, `setup/SetupEngine.cs`, `src/MainForm.cs`, `src/Sprachen/en.lang.json`, setup name in the help) and add a `## <version>` section to `CHANGELOG.md`.
 2. Add the German release notes as `docs/release-notes/Neu-in-<version>.txt`.
-3. Merge into `main`. The build then creates the tag `v<version>` and publishes the release with setup, portable ZIP, `SHA256SUMS.txt` and the release notes (`tools/publish_release.sh`). Without the release notes file nothing is published.
+3. Run `tools/run_tests.sh` – it also checks that the version number is the same everywhere.
+4. Merge into `main`. The build then creates the tag `v<version>` and publishes the release with setup, portable ZIP, `SHA256SUMS.txt` and the release notes (`tools/publish_release.sh`). Without the release notes file nothing is published.

@@ -26,6 +26,7 @@ You do not need to program. A language pack is a single JSON file; see [docs/LAN
 ## Code
 
 - Build instructions: [docs/BUILD.md](docs/BUILD.md).
+- Run the automated tests before a pull request: `tools/run_tests.sh` (see [docs/BUILD.md](docs/BUILD.md#testing)). Changes to the robocopy output parsing, the progress display or anything that deletes need a test.
 - The program is plain C# / Windows Forms for .NET Framework 4.8 **without external packages**. Please keep it that way: one `.exe`, nothing to install.
 - Texts in the source code are German; every new text needs an entry in `src/Sprachen/en.lang.json`.
 - `src/Theme.cs` and `src/Dialogs.cs` are shared with the setup. They must not use classes from other source files.

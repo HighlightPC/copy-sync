@@ -17,6 +17,13 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
+      - name: Install Mono (runs the tests)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends mono-runtime libmono-system-windows-forms4.0-cil \
+            libmono-system-runtime-serialization4.0-cil libmono-system-management4.0-cil
+      - name: Tests
+        run: tools/run_tests.sh
       - name: Help is up to date
         run: |
           python3 tools/build_help.py
