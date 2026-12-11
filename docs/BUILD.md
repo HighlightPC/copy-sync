@@ -64,6 +64,7 @@ The generated HTML files are checked in so that the program can be built without
 | `Help.cs` | help dots, pop-ups, opening the built-in help |
 | `Lang.cs`, `Sprachen/` | language system and language packs |
 | `Prefs.cs`, `AppPaths.cs` | program settings, data folders, portable mode |
+| `Updates.cs` | notice of new versions (GitHub releases API, once a week) |
 | `Diag.cs` | diagnostic log: errors that are caught and skipped (`catch (Exception dx) { Diag.Ignored(dx); }` instead of an empty `catch { }`) |
 | `Integration.cs`, `ToolDialogs.cs` | Explorer context menu, network logon and other tools |
 

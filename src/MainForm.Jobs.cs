@@ -284,7 +284,7 @@ namespace RobocopyUI
             if (!cli.Start && !rebuilt) _ = ConnectAutoProfiles();
             if (!cli.Any && prefs.OutputFloating) DetachOutput(null);
             if (rebuilt) return;
-            if (!cli.Any) { CheckTasksOnStart(); return; }
+            if (!cli.Any) { CheckTasksOnStart(); _ = CheckForUpdate(false); return; }
 
             FlushOutput();
             int from = outDropped + outLines.Count;
@@ -438,6 +438,69 @@ namespace RobocopyUI
         {
             try { Directory.CreateDirectory(LogDir); Process.Start(Robo.WinExe("explorer.exe"), Robo.Quote(LogDir)); }
             catch (Exception ex) { Msg("Der Ordner konnte nicht geöffnet werden:\n" + ex.Message, MessageBoxIcon.Warning); }
+        }
+
+        // =====================================================================
+        //  Hinweis auf neue Versionen (Einstellungen › Start, Hilfe › Nach neuer Version suchen)
+        // =====================================================================
+        private bool updateRunning;
+
+        /// <summary>
+        /// manual = über das Menü: Ergebnis immer zeigen, auch „aktuell“ und Fehler.
+        /// Automatisch (beim Start, höchstens einmal pro Woche): nur melden, wenn es eine neue Version gibt –
+        /// und für jede Version nur einmal fragen; Fehler landen still im Diagnoseprotokoll.
+        /// </summary>
+        private async Task CheckForUpdate(bool manual)
+        {
+            if (updateRunning) return;
+            if (!manual && (!prefs.UpdateCheck || !UpdateCheck.Due(prefs.UpdateLastCheck, DateTime.UtcNow))) return;
+            updateRunning = true;
+            try
+            {
+                if (manual) SetStatus("Suche nach einer neuen Version …");
+                ReleaseInfo r = null;
+                string error = null;
+                try { r = await UpdateCheck.FetchAsync(AppVer); }
+                catch (Exception ex) { error = ex.Message; Diag.Ignored(ex, "Update-Prüfung"); }
+                if (error == null)
+                {
+                    prefs.UpdateLastCheck = DateTime.UtcNow.Ticks;
+                    try { prefs.Save(); } catch (Exception dx) { Diag.Ignored(dx); }
+                }
+                if (IsDisposed) return;
+                if (error != null || r == null)
+                {
+                    if (manual)
+                    {
+                        SetStatus("Suche nach einer neuen Version nicht möglich.", Theme.Warning);
+                        Msg("Die Suche nach einer neuen Version war nicht möglich." + (error != null ? "\n\n" + error : "") +
+                            "\n\nDie aktuelle Version gibt es auch auf www.highlight-pc.de/copy-sync.", MessageBoxIcon.Warning);
+                    }
+                    return;
+                }
+                if (!UpdateCheck.IsNewer(r.Version, AppVer))
+                {
+                    if (manual)
+                    {
+                        SetStatus($"Sie verwenden die aktuelle Version ({AppVer}).", Theme.Success);
+                        Msg($"Sie verwenden die aktuelle Version ({AppVer}).", MessageBoxIcon.Information);
+                    }
+                    return;
+                }
+                Log($">>> Neue Version {r.Version} verfügbar (installiert: {AppVer}) – Hilfe › Nach neuer Version suchen.");
+                SetStatus($"Neue Version {r.Version} verfügbar – Hilfe › Nach neuer Version suchen.", Theme.Success);
+                if (!manual && string.Equals(prefs.UpdateNotified, r.Version, StringComparison.Ordinal)) return;
+                prefs.UpdateNotified = r.Version;
+                try { prefs.Save(); } catch (Exception dx) { Diag.Ignored(dx); }
+                if (busy && !manual) return;      // während eines Laufs nicht stören – Ausgabe und Statuszeile zeigen es
+                if (Msg($"Version {r.Version} von HPC Copy&Sync ist erschienen (installiert: {AppVer}).\n\nDownload-Seite jetzt öffnen?",
+                        MessageBoxIcon.Information, MessageBoxButtons.YesNo, MessageBoxDefaultButton.Button1, "Neue Version") == DialogResult.Yes)
+                {
+                    try { Process.Start(r.Url); }
+                    catch (Exception ex) { Msg("Die Seite konnte nicht geöffnet werden:\n" + ex.Message + "\n\n" + r.Url, MessageBoxIcon.Warning); }
+                }
+            }
+            finally { updateRunning = false; }
         }
 
         /// <summary>Diagnoseprotokoll im Explorer zeigen – für den Support (Hilfe › Diagnoseprotokoll öffnen).</summary>

@@ -744,6 +744,7 @@ namespace RobocopyUI
             AddMenu(mHelp.DropDownItems, "Robocopy-&Exitcodes", ShowExitCodeHelp);
             AddMenu(mHelp.DropDownItems, "&Befehlszeile und Aufgabenplanung", ShowCliHelp);
             mHelp.DropDownItems.Add(new ToolStripSeparator());
+            AddMenu(mHelp.DropDownItems, "Nach neuer &Version suchen", () => { _ = CheckForUpdate(true); });
             AddMenu(mHelp.DropDownItems, "&Diagnoseprotokoll öffnen", OpenDiagnostics);
             AddMenu(mHelp.DropDownItems, "&Über …", ShowAbout);
 

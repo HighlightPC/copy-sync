@@ -447,6 +447,7 @@ Liegt das Ziel in OneDrive (oder einem anderen synchronisierten Ordner), gibt es
 - **Hilfe-Punkte anzeigen** – die kleinen „?“ an den Kacheln.
 - **Vor Verschieben und Synchronisieren nachfragen** – die Sicherheitsfrage vor dem Start.
 - **Lange Zeilen umbrechen** – für die Ausgabe.
+- **Nach neuen Versionen suchen** – einmal pro Woche fragt das Programm bei GitHub nach, ob es eine neue Version gibt, und bietet dann an, die Download-Seite zu öffnen. Es wird nichts heruntergeladen oder installiert, und es werden keine Einstellungen, Pfade oder Kennungen übertragen – GitHub erfährt wie bei jedem Seitenaufruf nur die IP-Adresse. Von Hand jederzeit über **Hilfe › Nach neuer Version suchen**.
 
 **Eigene Sprachpakete**
 

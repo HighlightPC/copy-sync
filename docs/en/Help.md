@@ -447,6 +447,7 @@ If the destination is inside OneDrive (or another synchronized folder), there ar
 - **Show help dots** – the small “?” marks on the tiles.
 - **Ask for confirmation before Move and Synchronize** – the safety question before starting.
 - **Wrap long lines** – for the output.
+- **Check for new versions** – once a week the program asks GitHub whether there is a new version and then offers to open the download page. Nothing is downloaded or installed, and no settings, paths or identifiers are sent – as with any web page, GitHub only sees the IP address. Check by hand at any time with **Help › Check for a new version**.
 
 **Your own language packs**
 
