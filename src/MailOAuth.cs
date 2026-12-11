@@ -26,15 +26,22 @@ namespace RobocopyUI
     // =========================================================================
 
     /// <summary>
-    /// Anwendungs-Registrierungen von highlight-pc für die Anmeldung. Leer = noch nicht registriert;
-    /// dann trägt der Benutzer im Dialog eine eigene App-ID ein (Anleitung: docs/EMAIL-OAUTH.md).
-    /// Bei Desktop-Programmen ist der Google-„Clientschlüssel“ kein Geheimnis (Google: „installed apps … cannot keep secrets“).
+    /// Anwendungs-Registrierungen von highlight-pc für die Anmeldung (Anleitung: docs/EMAIL-OAUTH.md).
+    /// Die Microsoft-App-ID steht hier. Die Google-Angaben kommen beim Bauen aus den Umgebungsvariablen
+    /// HPC_GOOGLE_CLIENT_ID und HPC_GOOGLE_CLIENT_SECRET (auf GitHub: Actions-Secrets gleichen Namens) –
+    /// GitHub lässt Google-Client-IDs nicht in ein öffentliches Repository. Bei Desktop-Programmen ist der
+    /// Google-„Clientschlüssel“ kein Geheimnis (Google: „installed apps … cannot keep secrets“).
+    /// Im Dialog lässt sich stattdessen eine eigene App-ID eintragen, z. B. für eine Registrierung im eigenen Mandanten.
     /// </summary>
     public static class OAuthApps
     {
-        public const string MicrosoftClientId = "";
-        public const string GoogleClientId = "";
-        public const string GoogleClientSecret = "";
+        public const string MicrosoftClientId = "34a87454-a48e-4e28-9d20-d3aef67cfa8b";      // Entra: alle Organisationen + private Konten
+        public static readonly string GoogleClientId = Metadata("HpcGoogleClientId");
+        public static readonly string GoogleClientSecret = Metadata("HpcGoogleClientSecret");
+
+        private static string Metadata(string key) =>
+            (typeof(OAuthApps).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false)
+                .Cast<System.Reflection.AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == key)?.Value ?? "").Trim();
     }
 
     public sealed class OAuthProvider

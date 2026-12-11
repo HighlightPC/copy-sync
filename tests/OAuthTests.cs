@@ -176,8 +176,18 @@ namespace RobocopyUI.Tests
             using (var m = Mailer.Build(s, new[] { "chef@firma.de" }, "B", "T", null)) Assert.Equal("max@firma.de", m.From.Address);
             Assert.Equal(2L * 1024 * 1024, Mailer.AttachmentLimit(s), "Graph: kleine Anhänge");
             Assert.Equal(Mailer.MaxAttachmentBytes, Mailer.AttachmentLimit(new MailSettings()));
-            if (OAuthApps.MicrosoftClientId.Length == 0)
-                Assert.True(new MailSettings { Provider = OAuthProvider.Microsoft, Account = "a@b.de" }.Validate().Contains("App-ID"));
+            // mitgelieferte Registrierungen von highlight-pc
+            Assert.True(Guid.TryParse(OAuthApps.MicrosoftClientId, out _), "Microsoft: App-ID ist eine GUID");
+            if (OAuthApps.GoogleClientId.Length > 0)        // nur, wenn beim Bauen angegeben (HPC_GOOGLE_CLIENT_ID)
+            {
+                Assert.True(OAuthApps.GoogleClientId.EndsWith(".apps.googleusercontent.com"), "Google: Client-ID");
+                Assert.True(OAuthApps.GoogleClientSecret.Length > 0, "Google verlangt den Clientschlüssel");
+            }
+            Assert.True(new MailSettings { Provider = OAuthProvider.Microsoft, Account = "a@b.de" }.Validate() == null, "ohne eigene App-ID");
+            Assert.Equal(OAuthApps.MicrosoftClientId, OAuthProvider.For(new MailSettings { Provider = OAuthProvider.Microsoft }).ClientId);
+            var own = OAuthProvider.For(new MailSettings { Provider = OAuthProvider.Google, ClientId = "eigene", ClientSecret = "s2" });
+            Assert.Equal("eigene", own.ClientId, "eigene App-ID geht vor");
+            Assert.Equal("s2", own.ClientSecret);
         }
 
         private static string WriteTemp(string text)

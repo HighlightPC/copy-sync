@@ -29,6 +29,10 @@ jobs:
           python3 tools/build_help.py
           git diff --exit-code -- src/Hilfe
       - name: Build program, setup and portable ZIP
+        env:
+          # Google-Anmeldung für den E-Mail-Versand (docs/EMAIL-OAUTH.md); fehlen sie, fragt das Programm nach einer eigenen App-ID
+          HPC_GOOGLE_CLIENT_ID: ${{ secrets.HPC_GOOGLE_CLIENT_ID }}
+          HPC_GOOGLE_CLIENT_SECRET: ${{ secrets.HPC_GOOGLE_CLIENT_SECRET }}
         run: tools/build_release.sh
       - uses: actions/upload-artifact@v4
         with:

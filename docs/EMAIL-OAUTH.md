@@ -3,8 +3,16 @@
 HPC Copy&Sync sendet den Bericht nach geplanten Aufgaben wahlweise über einen SMTP-Server oder über
 **Microsoft 365 / Outlook.com** bzw. **Gmail / Google Workspace** mit moderner Anmeldung (OAuth 2.0).
 Dafür braucht das Programm eine **App-Registrierung** beim jeweiligen Anbieter. Deren öffentliche Kennung
-(App-ID bzw. Client-ID) steht in `src/MailOAuth.cs` in der Klasse `OAuthApps`. Solange dort nichts steht,
-fragt der Dialog **Extras › Einstellungen › E-Mail-Versand** nach einer eigenen App-ID.
+(App-ID bzw. Client-ID) ist in das Programm eingebaut (Klasse `OAuthApps` in `src/MailOAuth.cs`):
+
+- Microsoft: die App-ID steht im Quelltext.
+- Google: Client-ID und Clientschlüssel kommen beim Bauen aus den Umgebungsvariablen `HPC_GOOGLE_CLIENT_ID` und
+  `HPC_GOOGLE_CLIENT_SECRET`, auf GitHub aus den gleichnamigen **Actions-Secrets** (Repository › Settings › Secrets and
+  variables › Actions). Der Grund: Der Push-Schutz von GitHub lässt Google-Client-IDs nicht ins öffentliche Repository.
+
+Fehlt eine Registrierung, fragt der Dialog **Extras › Einstellungen › E-Mail-Versand** nach einer eigenen App-ID.
+Eine eigene Registrierung (z. B. im eigenen Mandanten) lässt sich auch dann verwenden: in `email.json` im Datenordner
+`ClientId` (und bei Google `ClientSecret`) eintragen – dann zeigt der Dialog die Felder an.
 
 Diese Anleitung gilt für beides: für highlight-pc (Registrierung, die mit dem Programm ausgeliefert wird)
 und für Unternehmen, die lieber eine eigene Registrierung in ihrem Mandanten verwenden.
@@ -52,8 +60,8 @@ Exchange-Online-Lizenz.
      Freigaben nach 7 Tagen ab, und nur eingetragene Testnutzer können sich anmelden.
    - **Datenzugriff**: Bereiche `openid`, `.../auth/userinfo.email` und `https://www.googleapis.com/auth/gmail.send`.
    - **Clients › Client erstellen**: Anwendungstyp **Desktop-App**. Client-ID und Clientschlüssel notieren.
-4. Client-ID in `OAuthApps.GoogleClientId`, Clientschlüssel in `OAuthApps.GoogleClientSecret` eintragen
-   (bzw. im Dialog als App-ID und App-Schlüssel). Bei Desktop-Apps ist der Clientschlüssel laut Google kein Geheimnis;
+4. Client-ID und Clientschlüssel als Actions-Secrets `HPC_GOOGLE_CLIENT_ID` und `HPC_GOOGLE_CLIENT_SECRET` anlegen
+   (bzw. im Dialog als App-ID und App-Schlüssel eintragen). Bei Desktop-Apps ist der Clientschlüssel laut Google kein Geheimnis;
    Googles Token-Endpunkt verlangt ihn trotzdem.
 5. `gmail.send` ist ein **sensibler Bereich**: Für die öffentliche Nutzung prüft Google die App (Datenschutzerklärung,
    Domain-Bestätigung, kurzes Video der Anmeldung). Bis dahin sehen Benutzer den Hinweis „Google hat diese App nicht
