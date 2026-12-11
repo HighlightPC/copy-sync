@@ -503,6 +503,8 @@ namespace RobocopyUI
         // Meldungen
         [DataMember] public string Notify;            // Off | Error | Always
         [DataMember] public bool StayOpenOnError, EventLog, WarnOnStart;
+        [DataMember] public string MailWhen;          // Bericht per E-Mail: Off | Error | Always
+        [DataMember] public string MailTo;            // Empfänger, getrennt durch ; oder ,
 
         public static readonly (string Key, string Text)[] AfterItems =
         {
@@ -519,7 +521,7 @@ namespace RobocopyUI
         private void OnDeserialized(StreamingContext c)
         {
             Spec ??= new ScheduleSpec(); Profiles ??= new List<string>(); User ??= "";
-            PreCommand ??= ""; PostCommand ??= ""; AfterAction ??= "None"; Notify ??= "Error";
+            PreCommand ??= ""; PostCommand ??= ""; AfterAction ??= "None"; Notify ??= "Error"; MailWhen ??= "Off"; MailTo ??= "";
         }
 
         private void SetDefaults()
@@ -527,7 +529,7 @@ namespace RobocopyUI
             Spec = new ScheduleSpec(); Profiles = new List<string>(); StopOnError = false; User = "";
             WaitMinutes = 0; MinFreeGB = 0; RetryCount = 0; RetryMinutes = 10;
             PreCommand = ""; PostCommand = ""; PreMustSucceed = true; AfterAction = "None"; AfterOnlyOk = true; KeepDays = 90;
-            Notify = "Error"; StayOpenOnError = false; EventLog = false; WarnOnStart = true;
+            Notify = "Error"; StayOpenOnError = false; EventLog = false; WarnOnStart = true; MailWhen = "Off"; MailTo = "";
         }
 
         public static string SafeName(string name)

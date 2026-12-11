@@ -373,7 +373,7 @@ The other tabs are optional:
 - **Conditions** – e.g. catch up on missed runs, not on battery, wait for the network drive.
 - **Execution** – e.g. also run when nobody is logged on, or with highest privileges. A task with highest privileges is sealed: if its profile is changed later, it no longer starts until you save the task again under **Scheduled tasks › Edit**. This protects against another program secretly redirecting the task.
 - **Before and after the run** – your own commands, shut down afterwards.
-- **Notifications** – a message when something went wrong.
+- **Notifications** – a message when something went wrong, an entry in the event log and a **report by e-mail** (see below).
 
 **Run › Scheduled tasks** (Ctrl+G) shows all tasks with the next run and the last result:
 
@@ -383,6 +383,13 @@ Here you can edit tasks, start them right away, pause, duplicate and delete them
 
 > [!NOTE]
 > **When a drive is plugged in** reacts to NTFS drives. If the drive from source or destination is not among them, nothing happens. For sticks with exFAT or FAT use **Run › Watch folder**.
+
+**Report by e-mail** – proof that the backup ran, e.g. for management or a customer:
+
+1. Set up outgoing mail once: **Tools › Settings › E-mail › Set up e-mail …** Enter your e-mail provider's details (SMTP server, port 587, user, password, sender) and send a **test message**. The password is kept by the Windows Credential Manager, not by the program. Microsoft 365 and Gmail usually need an app password; port 465 is not supported.
+2. In the task under **Notifications › E-mail**, choose **On error** or **Always** and enter the **recipients** (separate several with `;`).
+
+The subject names the task, the result and the computer; the text lists source, destination, copied files, errors and verification for each job. The report is attached as an HTML file – or as a PDF if the profile saves a PDF report. If sending fails, the reason is in the task's log and in the diagnostic log.
 
 > [!TIP]
 > The tasks live in the Windows Task Scheduler. The program does not have to be open for them. For network drives, prefer the network path (`\\NAS\Backup`) over a drive letter (`Z:`).

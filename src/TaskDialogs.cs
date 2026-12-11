@@ -76,6 +76,8 @@ namespace RobocopyUI
         private HpcCombo cbAfter;
         // Meldungen
         private Segmented segNotify;
+        private Segmented segMail;
+        private TextBox tbMailTo;
         private ToggleSwitch tStay, tEvent, tWarn;
 
         public TaskEditDialog(string what, TaskOptions options, IList<string> hints, bool isNew, string user, bool isAdmin, DateTime? at = null)
@@ -104,7 +106,7 @@ namespace RobocopyUI
             Y = tabs.Bottom + Px(10);
 
             var host = new Panel { BackColor = Theme.Card };
-            host.SetBounds(Pad, Y, PageW, Px(376));
+            host.SetBounds(Pad, Y, PageW, Px(400));
             Controls.Add(host);
             for (int i = 0; i < pages.Length; i++) { pages[i] = new Page { Dock = DockStyle.Fill, Visible = i == 0 }; host.Controls.Add(pages[i]); }
             Y = host.Bottom + Px(4);
@@ -446,6 +448,17 @@ namespace RobocopyUI
             tEvent = Toggle(p, "Ins Windows-Ereignisprotokoll schreiben", "Protokoll „Anwendung“, Quelle „HPC CopySync“ – auswertbar durch Überwachungssoftware (RMM).", opts.EventLog);
             Info(p, "Ereignis-IDs: 1000 = erfolgreich, 1001 = mit Warnungen, 1002 = Fehler oder nicht gestartet. Die Quelle „HPC CopySync“ trägt der Installer " +
                     "(für alle Benutzer) ein; ohne sie erscheint der Eintrag unter der Quelle „.NET Runtime“.");
+            segMail = new Segmented(9f, "Aus", "Bei Fehler", "Immer");
+            segMail.Selected = Math.Max(0, Array.IndexOf(NotifyKeys, opts.MailWhen));
+            Row(p, "E-Mail", segMail, T("Bericht per E-Mail nach dem Lauf", Theme.Muted));
+            tbMailTo = Box(opts.MailTo, false);
+            var rMailTo = Row(p, "Empfänger", F(tbMailTo, 0));
+            rMailTo.Controls.OfType<FlowLayoutPanel>().First().Controls[0].Width = PageW - LabelW - Px(8);
+            var mailInfo = Info(p, "Mehrere Empfänger mit ; trennen. Mit Ergebnis je Auftrag und dem Bericht als Anhang. " +
+                                   "Postausgang einrichten: Extras › Einstellungen › E-Mail-Versand.").Parent;
+            void SyncMail() { p.Show(rMailTo, segMail.Selected > 0); p.Show(mailInfo, segMail.Selected > 0); p.Relayout(); }
+            segMail.SelectedChanged += (s, e) => SyncMail();
+            SyncMail();
             Info(p, "Einen Bericht als PDF oder HTML nach jedem Lauf schaltet das Profil ein: Optionen › Protokoll › Bericht.");
         }
 
@@ -494,6 +507,16 @@ namespace RobocopyUI
 
             opts.Notify = NotifyKeys[segNotify.Selected];
             opts.StayOpenOnError = tStay.Checked; opts.EventLog = tEvent.Checked; opts.WarnOnStart = tWarn.Checked;
+            opts.MailWhen = NotifyKeys[segMail.Selected];
+            opts.MailTo = tbMailTo.Text.Trim();
+            if (opts.MailWhen != "Off")
+            {
+                var to = Mailer.SplitRecipients(opts.MailTo, out var bad);
+                if (to.Count == 0) { Fail(4, "E-Mail: Bitte mindestens einen Empfänger angeben.", tbMailTo); return; }
+                if (bad.Count > 0) { Fail(4, "E-Mail: Keine gültige Adresse: " + string.Join(", ", bad), tbMailTo); return; }
+                if (!MailSettings.Load().Configured)
+                { Fail(4, "E-Mail: Der Postausgang ist noch nicht eingerichtet.\n\nBitte zuerst Extras › Einstellungen › E-Mail-Versand – dort lässt sich auch eine Testmail senden."); return; }
+            }
             if (s.WithoutLogon && opts.AfterAction == "Lock") { Fail(3, "„Computer sperren“ geht nur, wenn die Aufgabe in der eigenen Anmeldung läuft."); return; }
 
             Options = opts;

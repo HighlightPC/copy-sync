@@ -627,6 +627,9 @@ namespace RobocopyUI
                 });
             }
             catch (Exception ex) { Log(">>> Der Verlauf konnte nicht gespeichert werden: " + ex.Message); }
+
+            // Bericht per E-Mail (auch nach einem Abbruch – gerade dann soll jemand davon erfahren)
+            if (Mailer.ShouldSend(t.MailWhen, ok && !userStop)) await SendTaskMail(t, res, recs, summary, started);
             FlushOutput();
             if (closeWhenDone) return false;
 
@@ -657,6 +660,63 @@ namespace RobocopyUI
             // Die Meldung braucht einen Moment – sonst verschwindet sie mit dem Programm
             else if (notified && closing && ProcessControl.IsWindows) { Hide(); await Task.Delay(8000); }
             return stay;
+        }
+
+        /// <summary>E-Mail mit Ergebnis und Bericht (HTML, oder der automatisch gespeicherte PDF-Bericht) an die Empfänger der Aufgabe.</summary>
+        private async Task SendTaskMail(TaskOptions t, JobsResult res, List<RunRecord> recs, string summary, DateTime started)
+        {
+            var to = Mailer.SplitRecipients(t.MailTo, out _);
+            var ms = MailSettings.Load();
+            if (to.Count == 0 || !ms.Configured)
+            {
+                Log(">>> E-Mail: nicht gesendet – " + (to.Count == 0 ? "kein Empfänger angegeben." : "der Postausgang ist nicht eingerichtet (Extras › Einstellungen › E-Mail-Versand)."));
+                return;
+            }
+            SetStatus("Bericht wird per E-Mail gesendet …");
+            FlushOutput();
+            string tmp = null, note = null;
+            var attach = new List<string>();
+            try
+            {
+                if (!string.IsNullOrEmpty(lastAutoReport) && File.Exists(lastAutoReport) && new FileInfo(lastAutoReport).Length <= Mailer.MaxAttachmentBytes)
+                    attach.Add(lastAutoReport);
+                else if (recs.Count > 0)
+                {
+                    var info = new ReportInfo { Author = Environment.UserName, AppName = AppName, AppVersion = AppVer, Logo = LogoBytes(), Title = "Sicherungsnachweis" };
+                    string dir = Path.Combine(Path.GetTempPath(), "HPC-CopySync-Mail-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+                    Directory.CreateDirectory(dir);
+                    tmp = Path.Combine(dir, $"{started:yyyy-MM-dd_HH-mm} {SafeName(t.Spec.Name)}.html");
+                    File.WriteAllText(tmp, ReportBuilder.Html(recs, info), new System.Text.UTF8Encoding(true));
+                    if (new FileInfo(tmp).Length <= Mailer.MaxAttachmentBytes) attach.Add(tmp);
+                    else note = "Der Bericht ist zu groß für den Anhang – er steht im Verlauf der Aufgabe.";
+                }
+            }
+            catch (Exception ex) { note = "Der Bericht konnte nicht angehängt werden: " + ex.Message; Diag.Ignored(ex, "Bericht für die E-Mail"); }
+
+            string level = recs.Count > 0 ? ReportBuilder.Overall(recs) : res.Worst >= 8 ? "error" : "ok";
+            if (res.Worst >= 8) level = "error";
+            string subject = Mailer.Subject(t.Spec.Name, level, cli.DryRun, Environment.MachineName);
+            string body = Mailer.Body(t.Spec.Name, summary, res.Worst, started, DateTime.Now - started, recs, Environment.MachineName, AppVer,
+                                      note ?? (attach.Count > 0 ? "Der vollständige Bericht ist angehängt." : null));
+            string pass = ms.User.Trim().Length > 0 ? NetLogin.ReadPassword(MailSettings.CredentialName) : null;
+            string err;
+            if (ms.User.Trim().Length > 0 && pass == null)
+                err = "Kein Kennwort für den E-Mail-Versand abgelegt (Extras › Einstellungen › E-Mail-Versand). Läuft die Aufgabe ohne Anmeldung, " +
+                      "muss das Kennwort unter demselben Windows-Konto gespeichert sein.";
+            else
+                err = await Task.Run(() =>
+                {
+                    try { using (var m = Mailer.Build(ms, to, subject, body, attach)) return Mailer.Send(ms, pass, m); }
+                    catch (Exception ex) { return ex.Message; }
+                });
+            if (tmp != null) try { Directory.Delete(Path.GetDirectoryName(tmp), true); } catch (Exception dx) { Diag.Ignored(dx); }
+            if (err == null) Log($">>> E-Mail an {string.Join(", ", to)} gesendet" + (attach.Count > 0 ? " (mit Bericht)." : "."));
+            else
+            {
+                Log(">>> E-Mail konnte nicht gesendet werden: " + err);
+                Diag.Info("E-Mail nach Aufgabe: " + err);
+                if (t.EventLog) WriteEventSafe($"Geplante Aufgabe „{t.Spec.Name}“: E-Mail konnte nicht gesendet werden – {err}", 1);
+            }
         }
 
         private static string AfterText(string key) => TaskOptions.AfterItems.FirstOrDefault(a => a.Key == key).Text ?? key;

@@ -65,6 +65,7 @@ The generated HTML files are checked in so that the program can be built without
 | `Lang.cs`, `Sprachen/` | language system and language packs |
 | `Prefs.cs`, `AppPaths.cs` | program settings, data folders, portable mode |
 | `Updates.cs` | notice of new versions (GitHub releases API, once a week) |
+| `Mail.cs`, `MailDialog.cs` | report by e-mail after scheduled tasks (SMTP settings, message, sending) |
 | `Diag.cs` | diagnostic log: errors that are caught and skipped (`catch (Exception dx) { Diag.Ignored(dx); }` instead of an empty `catch { }`) |
 | `Integration.cs`, `ToolDialogs.cs` | Explorer context menu, network logon and other tools |
 
@@ -94,7 +95,7 @@ tools/run_tests.sh            # all tests
 tools/run_tests.sh Fortschritt   # only tests whose name contains "Fortschritt"
 ```
 
-On Windows (Git Bash) the test program runs directly; on Linux and macOS it needs Mono (`mono-runtime` plus `libmono-system-windows-forms4.0-cil`, `libmono-system-runtime-serialization4.0-cil` and `libmono-system-management4.0-cil` on Ubuntu). GitHub Actions runs the tests for every pull request and every push; a failing test stops the build and therefore the release.
+On Windows (Git Bash) the test program runs directly; on Linux and macOS it needs Mono (`mono-runtime` plus `libmono-system-windows-forms4.0-cil`, `libmono-system-runtime-serialization4.0-cil`, `libmono-system-management4.0-cil` and `libmono-system-xml-linq4.0-cil` on Ubuntu). GitHub Actions runs the tests for every pull request and every push; a failing test stops the build and therefore the release.
 
 New robocopy output belongs in `tests/RoboOutput.cs` – as robocopy prints it, with anonymous paths.
 

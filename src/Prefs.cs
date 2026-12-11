@@ -174,6 +174,9 @@ namespace RobocopyUI
             Section("Bericht");
             cbReportMax = Combo("Dateiliste im Bericht höchstens", Math.Max(0, Array.FindLastIndex(ReportLimits, v => v <= p.ReportMaxFiles)),
                                 "100 Dateien", "500 Dateien", "1.000 Dateien", "5.000 Dateien");
+            Section("E-Mail-Versand");
+            var bMail = Link("E-Mail einrichten …");
+            bMail.Click += (s, e) => { using (var d = new MailSettingsDialog()) d.ShowDialog(this); };
             Y = Math.Max(Y, leftBottom);
 
             var ok = AddButton("Speichern", ButtonKind.Primary, 120, DialogResult.OK);

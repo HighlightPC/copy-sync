@@ -373,7 +373,7 @@ Die weiteren Reiter sind freiwillig:
 - **Bedingungen** – z. B. verpasste Läufe nachholen, nicht im Akkubetrieb, auf das Netzlaufwerk warten.
 - **Ausführung** – z. B. auch laufen, wenn niemand angemeldet ist, oder mit höchsten Rechten. Eine Aufgabe mit höchsten Rechten ist versiegelt: Wird ihr Profil später verändert, startet sie nicht mehr, bis Sie die Aufgabe unter **Geplante Aufgaben › Bearbeiten** neu speichern. Das schützt davor, dass ein fremdes Programm die Aufgabe heimlich umlenkt.
 - **Vor und nach dem Lauf** – eigene Befehle, danach herunterfahren.
-- **Meldungen** – Benachrichtigung, wenn etwas schiefging.
+- **Meldungen** – Benachrichtigung, wenn etwas schiefging, Eintrag ins Ereignisprotokoll und **Bericht per E-Mail** (siehe unten).
 
 **Ausführen › Geplante Aufgaben** (Strg+G) zeigt alle Aufgaben mit dem nächsten Lauf und dem letzten Ergebnis:
 
@@ -383,6 +383,13 @@ Hier können Sie Aufgaben bearbeiten, sofort starten, pausieren, duplizieren und
 
 > [!NOTE]
 > **Beim Anstecken eines Laufwerks** reagiert auf NTFS-Laufwerke. Ist das Laufwerk aus Quelle oder Ziel nicht dabei, passiert nichts. Für Sticks mit exFAT oder FAT nehmen Sie **Ausführen › Ordner überwachen**.
+
+**Bericht per E-Mail** – als Nachweis, dass die Sicherung gelaufen ist, z. B. für die Geschäftsführung oder einen Kunden:
+
+1. Einmalig den Postausgang einrichten: **Extras › Einstellungen › E-Mail-Versand › E-Mail einrichten …** Dort tragen Sie die Angaben Ihres E-Mail-Anbieters ein (SMTP-Server, Port 587, Benutzer, Kennwort, Absender) und senden eine **Testmail**. Das Kennwort verwahrt die Windows-Anmeldeinformationsverwaltung, nicht das Programm. Bei Microsoft 365 und Gmail brauchen Sie meist ein App-Kennwort; Port 465 wird nicht unterstützt.
+2. In der Aufgabe unter **Meldungen › E-Mail** wählen Sie **Bei Fehler** oder **Immer** und tragen die **Empfänger** ein (mehrere mit `;` getrennt).
+
+Die E-Mail nennt im Betreff Aufgabe, Ergebnis und Rechner, im Text je Auftrag Quelle, Ziel, kopierte Dateien, Fehler und Prüfung. Der Bericht hängt als HTML-Datei an – oder als PDF, wenn das Profil einen PDF-Bericht speichert. Ging das Senden schief, steht der Grund im Protokoll der Aufgabe und im Diagnoseprotokoll.
 
 > [!TIP]
 > Die Aufgaben liegen in der Windows-Aufgabenplanung. Das Programm muss dafür nicht geöffnet sein. Verwenden Sie für Netzlaufwerke besser den Netzwerkpfad (`\\NAS\Backup`) als einen Laufwerksbuchstaben (`Z:`).
