@@ -150,6 +150,26 @@ namespace RobocopyUI.Tests
         }
 
         [Test]
+        public static void WebDAV_hinter_einem_SMB_Pfad_am_Anbieter_erkennen()
+        {
+            // Praxisfall: Port 445 gesperrt – Windows verbindet „\\\\Server\\Freigabe“ über WebDAV, der Pfad sieht wie SMB aus
+            var con = new List<(string Local, string Remote, string Provider)>
+            {
+                ("Z:", @"\\u346655-sub2.your-storagebox.de\u346655-sub2", "Web Client Network"),
+                ("S:", @"\\HPCSRV\Sicherung", "Microsoft Windows Network"),
+                ("", @"\\HPCSRV\Sicherung\Tief", "Anderer Anbieter"),
+            };
+            string z = NetShare.ProviderFrom(con, @"\\u346655-sub2.your-storagebox.de\u346655-sub2\Backup\VeeamBackups");
+            Assert.Equal("Web Client Network", z);
+            Assert.True(WebDav.IsDavProvider(z, null));
+            Assert.True(WebDav.IsDavProvider("Webclient-Netzwerk", "Webclient-Netzwerk"), "Name auf diesem Computer aus der Registry");
+            Assert.False(WebDav.IsDavProvider(NetShare.ProviderFrom(con, @"\\HPCSRV\Sicherung\x"), null));
+            Assert.Equal("Anderer Anbieter", NetShare.ProviderFrom(con, @"\\HPCSRV\Sicherung\Tief\a"), "längste Übereinstimmung");
+            Assert.True(NetShare.ProviderFrom(con, @"\\HPCSRV\Sicherung2") == null, "kein Treffer bei ähnlichem Namen");
+            Assert.False(WebDav.IsDavProvider(null, "Web Client Network"));
+        }
+
+        [Test]
         public static void WebDAV_Grenze_aus_der_Registry()
         {
             Assert.Equal(WebDav.DefaultLimit, WebDav.LimitFrom(null));

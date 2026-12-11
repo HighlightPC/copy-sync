@@ -1719,6 +1719,9 @@
   "Hetzner Storage Box: Die Freigabe des Hauptkontos heißt „backup“, die eines Unterkontos wie dessen Benutzername (z. B. u12345-sub1).": "Hetzner Storage Box: the share of the main account is called “backup”, that of a sub-account like its user name (e.g. u12345-sub1).",
   "Laufwerk {0} ist bereits über WebDAV verbunden ({1}). Diese Verbindung zuerst trennen oder im Profil einen anderen Buchstaben wählen.": "Drive {0} is already connected via WebDAV ({1}). Disconnect it first or choose another letter in the profile.",
   "Laufwerk {0} ist bereits belegt ({1}). Diese Verbindung zuerst trennen oder im Profil einen anderen Buchstaben wählen.": "Drive {0} is already in use ({1}). Disconnect it first or choose another letter in the profile.",
-  "{0} nur im Ziel vorhanden (bleiben erhalten)": "{0} only in the destination (kept)"
+  "{0} nur im Ziel vorhanden (bleiben erhalten)": "{0} only in the destination (kept)",
+  "über WebDAV verbunden": "connected via WebDAV",
+  "ist verbunden – aber über WebDAV, nicht über SMB.": "is connected – but via WebDAV, not SMB.",
+  "Achtung: Die Verbindung läuft über WebDAV, nicht über SMB – Port 445 zu {0} ist von diesem Computer aus offenbar nicht erreichbar, Windows ist deshalb auf WebDAV ausgewichen. Darüber kopiert Windows langsam und nur Dateien bis {1} (höchstens 4 GB); größere scheitern mit Fehler 223.": "Note: the connection runs via WebDAV, not SMB – port 445 to {0} apparently cannot be reached from this computer, so Windows fell back to WebDAV. Over it Windows copies slowly and only files up to {1} (at most 4 GB); larger ones fail with error 223."
  }
 }

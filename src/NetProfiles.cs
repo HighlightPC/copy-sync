@@ -178,6 +178,13 @@ namespace RobocopyUI
             catch (Exception dx) { Diag.Ignored(dx); return false; }
         }
 
+        /// <summary>Steht die Verbindung des Profils über WebDAV statt über SMB? (Windows weicht darauf aus, wenn Port 445 gesperrt ist.)</summary>
+        public static bool OverWebDav(NetProfile p)
+        {
+            if (NetShare.TestMode) return false;
+            return WebDav.IsDav(p.Letter.Length > 0 ? p.Letter + "\\" : p.Share);
+        }
+
         /// <summary>Verbinden – nur für diese Windows-Sitzung, nichts wird dauerhaft in Windows eingetragen. Rückgabe: 0 oder der Windows-Fehler.</summary>
         public static int Connect(NetProfile p)
         {
@@ -238,6 +245,7 @@ namespace RobocopyUI
         private readonly FlatButton bEdit, bConnect, bDisconnect, bDelete;
         private List<NetProfile> profiles;
         private readonly Dictionary<string, bool?> state = new Dictionary<string, bool?>(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> viaDav = new HashSet<string>(StringComparer.OrdinalIgnoreCase);     // verbunden, aber über WebDAV statt SMB
         private readonly Action<string> log;
         private bool working;
 
@@ -331,8 +339,9 @@ namespace RobocopyUI
                 it.SubItems.Add(p.Letter.Length > 0 ? p.Letter : "–");
                 it.SubItems.Add(p.User.Length > 0 ? p.User : L.T("Windows-Anmeldung"));
                 bool? st = state.TryGetValue(p.Name, out var v) ? v : null;
-                it.SubItems.Add(L.T(st == null ? "wird geprüft …" : st == true ? "verbunden" : "nicht verbunden")).ForeColor =
-                    st == null ? Theme.Muted : st == true ? Theme.Success : Theme.Warning;
+                bool dav = st == true && viaDav.Contains(p.Name);
+                it.SubItems.Add(L.T(st == null ? "wird geprüft …" : dav ? "über WebDAV verbunden" : st == true ? "verbunden" : "nicht verbunden")).ForeColor =
+                    st == null ? Theme.Muted : st == true && !dav ? Theme.Success : Theme.Warning;
                 foreach (ListViewItem.ListViewSubItem si in it.SubItems) si.Font = list.Font;
                 if (select != null && string.Equals(p.Name, select, StringComparison.OrdinalIgnoreCase)) sel = list.Items.Count;
                 list.Items.Add(it);
@@ -350,9 +359,10 @@ namespace RobocopyUI
             Fill(select);
             foreach (var p in profiles.ToList())
             {
-                bool ok = await Task.Run(() => NetLogin.IsConnected(p));
+                var (ok, dav) = await Task.Run(() => { bool c = NetLogin.IsConnected(p); return (c, c && NetLogin.OverWebDav(p)); });
                 if (IsDisposed) return;
                 state[p.Name] = ok;
+                if (dav) viaDav.Add(p.Name); else viaDav.Remove(p.Name);
                 Fill(Current()?.Name ?? select);
             }
         }
@@ -380,7 +390,12 @@ namespace RobocopyUI
                 Busy(false);
                 Warn($"„{p.Name}“ " + L.T("wurde nicht verbunden:") + "\n\n" + L.T(why));
             }
-            else log?.Invoke($">>> Anmeldeprofil „{p.Name}“: verbunden ({Where(p)})");
+            else
+            {
+                bool dav = await Task.Run(() => NetLogin.OverWebDav(p));
+                log?.Invoke($">>> Anmeldeprofil „{p.Name}“: verbunden ({Where(p)})" + (dav ? " – " + WebDav.ConnectedNote(p.Server) : ""));
+                if (dav) Warn($"„{p.Name}“ " + L.T("ist verbunden – aber über WebDAV, nicht über SMB.") + "\n\n" + L.T(WebDav.ConnectedNote(p.Server)));
+            }
             await Refresh(p.Name);
         }
 

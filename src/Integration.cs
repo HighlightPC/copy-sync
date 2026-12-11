@@ -309,8 +309,40 @@ namespace RobocopyUI
         /// <summary>Wie <see cref="IsDavUnc"/>, löst aber vorher den Laufwerksbuchstaben auf (Z: → \\server@SSL\DavWWWRoot).</summary>
         public static bool IsDav(string path)
         {
-            try { return IsDavUnc(NetShare.ToUnc(path)); } catch (Exception dx) { Diag.Ignored(dx); return false; }
+            try
+            {
+                string unc = NetShare.ToUnc(path);
+                if (IsDavUnc(unc)) return true;
+                // Ist Port 445 gesperrt, verbindet Windows „\\Server\Freigabe“ stillschweigend über WebDAV – am Pfad ist das nicht
+                // zu sehen, nur am Netzwerkanbieter der Verbindung.
+                return unc.StartsWith("\\\\") && IsDavProvider(NetShare.ProviderOf(unc), ProviderName());
+            }
+            catch (Exception dx) { Diag.Ignored(dx); return false; }
         }
+
+        /// <summary>Name, unter dem Windows den WebDAV-Anbieter führt (Dienst „WebClient“).</summary>
+        public static string ProviderName()
+        {
+            try
+            {
+                using (var key = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\WebClient\NetworkProvider"))
+                    return key?.GetValue("Name") as string;
+            }
+            catch (Exception dx) { Diag.Ignored(dx); return null; }
+        }
+
+        /// <summary>Gehört die Verbindung dem WebDAV-Anbieter? davName = sein Name auf diesem Computer (Registry), sonst der übliche.</summary>
+        public static bool IsDavProvider(string provider, string davName)
+        {
+            if (string.IsNullOrWhiteSpace(provider)) return false;
+            provider = provider.Trim();
+            return (!string.IsNullOrWhiteSpace(davName) && provider.Equals(davName.Trim(), StringComparison.OrdinalIgnoreCase))
+                || provider.Equals("Web Client Network", StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static string ConnectedNote(string server) =>
+            $"Achtung: Die Verbindung läuft über WebDAV, nicht über SMB – Port 445 zu {server} ist von diesem Computer aus offenbar nicht erreichbar, Windows ist deshalb auf WebDAV ausgewichen. " +
+            $"Darüber kopiert Windows langsam und nur Dateien bis {Fmt.Bytes(Limit())} (höchstens 4 GB); größere scheitern mit Fehler 223.";
 
         /// <summary>Grenze aus der Registry (FileSizeLimitInBytes), sonst die Vorgabe von Windows.</summary>
         public static long Limit()
@@ -593,6 +625,84 @@ namespace RobocopyUI
                     : $"Laufwerk {letter} ist bereits belegt ({letterTarget}). Diese Verbindung zuerst trennen oder im Profil einen anderen Buchstaben wählen.");
             }
             return string.Join("\n", lines);
+        }
+
+        [DllImport("mpr.dll", CharSet = CharSet.Unicode)]
+        private static extern int WNetGetResourceInformation(NETRESOURCE res, IntPtr buffer, ref int size, out IntPtr system);
+
+        [DllImport("mpr.dll", CharSet = CharSet.Unicode)]
+        private static extern int WNetOpenEnum(int scope, int type, int usage, IntPtr res, out IntPtr handle);
+        [DllImport("mpr.dll", CharSet = CharSet.Unicode)]
+        private static extern int WNetEnumResource(IntPtr handle, ref int count, IntPtr buffer, ref int size);
+        [DllImport("mpr.dll")]
+        private static extern int WNetCloseEnum(IntPtr handle);
+
+        /// <summary>Bestehende Verbindungen dieser Sitzung mit ihrem Anbieter (Laufwerk kann leer sein).</summary>
+        private static List<(string Local, string Remote, string Provider)> Connections()
+        {
+            var list = new List<(string, string, string)>();
+            if (WNetOpenEnum(1, 1, 0, IntPtr.Zero, out IntPtr h) != 0) return list;      // RESOURCE_CONNECTED, RESOURCETYPE_DISK
+            IntPtr buf = Marshal.AllocHGlobal(32768);
+            try
+            {
+                int item = Marshal.SizeOf(typeof(NETRESOURCE));
+                for (int round = 0; round < 64; round++)
+                {
+                    int count = -1, size = 32768;
+                    if (WNetEnumResource(h, ref count, buf, ref size) != 0 || count <= 0) break;
+                    for (int i = 0; i < count; i++)
+                    {
+                        var r = (NETRESOURCE)Marshal.PtrToStructure(IntPtr.Add(buf, i * item), typeof(NETRESOURCE));
+                        list.Add((r.lpLocalName ?? "", (r.lpRemoteName ?? "").TrimEnd('\\'), r.lpProvider ?? ""));
+                    }
+                }
+            }
+            finally { Marshal.FreeHGlobal(buf); WNetCloseEnum(h); }
+            return list;
+        }
+
+        /// <summary>Anbieter aus der Liste der Verbindungen: die Verbindung, unter der der Pfad liegt (längste Übereinstimmung).</summary>
+        public static string ProviderFrom(IEnumerable<(string Local, string Remote, string Provider)> connections, string unc)
+        {
+            string p = (unc ?? "").TrimEnd('\\'), best = null;
+            int len = -1;
+            foreach (var c in connections)
+            {
+                if (c.Remote.Length <= len || c.Remote.Length == 0) continue;
+                if (p.Equals(c.Remote, StringComparison.OrdinalIgnoreCase) || p.StartsWith(c.Remote + "\\", StringComparison.OrdinalIgnoreCase))
+                { best = c.Provider; len = c.Remote.Length; }
+            }
+            return best;
+        }
+
+        /// <summary>Netzwerkanbieter einer Freigabe, z. B. „Microsoft Windows Network“ (SMB) oder „Web Client Network“ (WebDAV); null = unbekannt.</summary>
+        public static string ProviderOf(string unc)
+        {
+            if (TestMode) return null;
+            try
+            {
+                string known = ProviderFrom(Connections(), unc);
+                if (!string.IsNullOrEmpty(known)) return known;
+            }
+            catch (Exception dx) { Diag.Ignored(dx); }
+            IntPtr buf = IntPtr.Zero;
+            try
+            {
+                int size = 4096;
+                buf = Marshal.AllocHGlobal(size);
+                var res = new NETRESOURCE { dwType = 0, lpRemoteName = (unc ?? "").TrimEnd('\\') };
+                int rc = WNetGetResourceInformation(res, buf, ref size, out _);
+                if (rc == 234)      // ERROR_MORE_DATA
+                {
+                    Marshal.FreeHGlobal(buf);
+                    buf = Marshal.AllocHGlobal(size);
+                    rc = WNetGetResourceInformation(res, buf, ref size, out _);
+                }
+                if (rc != 0) return null;
+                return ((NETRESOURCE)Marshal.PtrToStructure(buf, typeof(NETRESOURCE))).lpProvider;
+            }
+            catch (Exception dx) { Diag.Ignored(dx); return null; }      // z. B. kein Windows
+            finally { if (buf != IntPtr.Zero) Marshal.FreeHGlobal(buf); }
         }
 
         public static string ErrorText(int code)

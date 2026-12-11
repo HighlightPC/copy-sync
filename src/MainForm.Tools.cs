@@ -205,7 +205,12 @@ namespace RobocopyUI
                 if (IsDisposed) return;
                 if (r.done) continue;
                 string where = p.Letter.Length > 0 ? p.Letter + " → " + p.Share : p.Share;
-                if (r.code == 0) Log($">>> Anmeldeprofil „{p.Name}“: verbunden ({where})");
+                if (r.code == 0)
+                {
+                    bool dav = await Task.Run(() => NetLogin.OverWebDav(p));
+                    if (IsDisposed) return;
+                    Log($">>> Anmeldeprofil „{p.Name}“: verbunden ({where})" + (dav ? " – " + WebDav.ConnectedNote(p.Server) : ""));
+                }
                 else
                 {
                     string why = await Task.Run(() => NetShare.Diagnose(r.code, p.Share, p.Letter));
