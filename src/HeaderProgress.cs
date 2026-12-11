@@ -28,10 +28,15 @@ namespace RobocopyUI
         }
 
         /// <summary>In der Kopfleiste rechts einpassen (vor dem Hell/Dunkel-Schalter).</summary>
-        public void Place(Control header)
+        public void Place(HeaderPanel header)
         {
-            int w = Math.Max(Px(380), Math.Min(Px(820), header.Width - Px(560)));
-            SetBounds(header.Width - Px(80) - w, (header.Height - Px(3) - Px(54)) / 2, w, Px(54));
+            // rechts bis vor den Hell/Dunkel-Schalter, links nie über Titel und Marken; der Untertitel weicht, wenn es eng wird
+            int right = header.Width - Px(80), max = Px(820), min = Px(300);
+            int left = header.ContentRight(true) + Px(24);
+            if (right - left < min) left = header.ContentRight(false) + Px(24);
+            int w = Math.Min(max, Math.Max(Px(200), right - left));
+            SetBounds(right - w, (header.Height - Px(3) - Px(54)) / 2, w, Px(54));
+            header.Invalidate();
         }
 
         private Rectangle Btn(int i) => new Rectangle(Width - Px(10) - (2 - i) * Px(38) + Px(4), (Height - Px(30)) / 2, Px(32), Px(30));
@@ -81,15 +86,22 @@ namespace RobocopyUI
             }
 
             // rechts: zwei Zeilen Text
-            int textW = Math.Min(Px(260), Math.Max(Px(150), (btnLeft - x) / 2));
-            int textX = btnLeft - textW;
+            // so breit wie der Text braucht; reicht der Platz nicht, fällt erst die Datenmenge weg, dann die Restzeit – nie mitten im Wort
+            int avail = btnLeft - x;
+            int Wd(string s, Font f) => TextRenderer.MeasureText(s, f, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine).Width + Px(4);
             string l1 = L.T(run.Title), l2;
+            int maxText = Math.Max(Px(110), Math.Min(Px(320), avail - Px(70)));
             if (d != null)
             {
+                string rate = d.Paused ? "0 B/s" : Fmt.Bytes((long)d.Rate) + "/s";
                 string rest = d.Paused ? L.T("angehalten") : d.Remaining.HasValue ? string.Format(L.T("noch {0}"), Fmt.Duration(d.Remaining.Value)) : "…";
-                l2 = $"{(d.Paused ? "0 B/s" : Fmt.Bytes((long)d.Rate) + "/s")} · {rest} · {Fmt.Bytes(Math.Min(d.Bytes, d.TotalBytes))} / {Fmt.Bytes(d.TotalBytes)}";
+                l2 = $"{rate} · {rest} · {Fmt.Bytes(Math.Min(d.Bytes, d.TotalBytes))} / {Fmt.Bytes(d.TotalBytes)}";
+                if (Wd(l2, infoFont) > maxText) l2 = $"{rate} · {rest}";
+                if (Wd(l2, infoFont) > maxText) l2 = rate;
             }
             else l2 = L.T(run.Detail);
+            int textW = Math.Min(maxText, Math.Max(Px(110), Math.Max(Wd(l1, titleFont), Wd(l2, infoFont))));
+            int textX = btnLeft - textW;
 
             // Mitte: Kurve, Balken oder nichts
             var mid = new RectangleF(x, Px(9), textX - x - Px(12), Height - Px(18));

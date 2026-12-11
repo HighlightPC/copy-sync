@@ -19,11 +19,17 @@ The German release notes with all details ship with every release (`Neu-in-x.y.z
 - **Automated tests** for reading robocopy's output, the progress display, the delete guard, two-way sync, the command line and the version number (`tools/run_tests.sh`); they run for every change on GitHub.
 
 ### Changed
+- **E-mails in the style of the reports:** the test message and the report after scheduled tasks are now laid out like the HTML/PDF reports (dark header, coloured result band, key figures per job) – with a plain-text version for mail programs that show no HTML.
+- **Header:** the line below the name is now just "Copy · Move · Synchronize"; the progress in the header never covers it and shortens its own text instead of cutting it off.
+- **Options tile** is as high as the page shown – no empty space below short pages. The settings window is resizable, as high as the page shown, and language packs moved to General.
+- **Narrow windows:** the mode tiles go two by two, switch descriptions wrap, the output filter moves below the title and the key figures in the progress tile get smaller instead of being cut off.
 - **Settings reorganised**: sections on the left (General, Appearance, Dashboard, Window and icon, Network and cloud, Report and e-mail), one column per page, so long descriptions no longer overflow or overlap. The e-mail setup is under "Report and e-mail" and shows whether sending is set up.
 - **Start, test run, preview, pause and stop** are a tile of their own ("Controls"), separate from the progress.
 - **Two-way sync is now marked in blue** instead of teal, so it is clearly distinct from Copy (green). In the blue "Ocean" design it stays teal.
 
 ### Fixed
+- **"Summary only" (/NFL /NDL) no longer slows the copy down or loses the progress display.** Without the file list the analysis before the copy was skipped, so one big file was copied with /MT (about 40 % of the speed) and the old progress bar appeared. The analysis now runs in this mode too.
+- **E-mail settings window** was too low on first opening and cut off the fields and buttons.
 - **Progress after a retry:** when robocopy copies a file again after an error (e.g. a network interruption), the bytes of the failed attempt no longer count. Before, percent and remaining time could run ahead. A file that fails after all retries no longer counts as copied during the run. The display never runs backwards.
 
 ## 2.0.1

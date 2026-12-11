@@ -669,7 +669,7 @@ namespace RobocopyUI
             var ms = MailSettings.Load();
             if (to.Count == 0 || !ms.Configured)
             {
-                Log(">>> E-Mail: nicht gesendet – " + (to.Count == 0 ? "kein Empfänger angegeben." : "der Postausgang ist nicht eingerichtet (Extras › Einstellungen › E-Mail-Versand)."));
+                Log(">>> E-Mail: nicht gesendet – " + (to.Count == 0 ? "kein Empfänger angegeben." : "der Postausgang ist nicht eingerichtet (Extras › Einstellungen › Bericht und E-Mail)."));
                 return;
             }
             SetStatus("Bericht wird per E-Mail gesendet …");
@@ -698,16 +698,18 @@ namespace RobocopyUI
             string subject = Mailer.Subject(t.Spec.Name, level, cli.DryRun, Environment.MachineName);
             string body = Mailer.Body(t.Spec.Name, summary, res.Worst, started, DateTime.Now - started, recs, Environment.MachineName, AppVer,
                                       note ?? (attach.Count > 0 ? "Der vollständige Bericht ist angehängt." : null));
+            string html = Mailer.BodyHtml(t.Spec.Name, summary, res.Worst, started, DateTime.Now - started, recs, Environment.MachineName, AppVer,
+                                          note ?? (attach.Count > 0 ? "Der vollständige Bericht ist angehängt." : null), level, cli.DryRun);
             bool smtpLogin = !ms.IsOAuth && ms.User.Trim().Length > 0;
             string pass = smtpLogin ? NetLogin.ReadPassword(MailSettings.CredentialName) : null;
             string err;
             if (smtpLogin && pass == null)
-                err = "Kein Kennwort für den E-Mail-Versand abgelegt (Extras › Einstellungen › E-Mail-Versand). Läuft die Aufgabe ohne Anmeldung, " +
+                err = "Kein Kennwort für den E-Mail-Versand abgelegt (Extras › Einstellungen › Bericht und E-Mail). Läuft die Aufgabe ohne Anmeldung, " +
                       "muss das Kennwort unter demselben Windows-Konto gespeichert sein.";
             else
                 err = await Task.Run(() =>
                 {
-                    try { using (var m = Mailer.Build(ms, to, subject, body, attach)) return Mailer.Send(ms, pass, m); }
+                    try { using (var m = Mailer.Build(ms, to, subject, body, attach, html)) return Mailer.Send(ms, pass, m); }
                     catch (Exception ex) { return ex.Message; }
                 });
             if (tmp != null) try { Directory.Delete(Path.GetDirectoryName(tmp), true); } catch (Exception dx) { Diag.Ignored(dx); }

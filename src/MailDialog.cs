@@ -121,7 +121,7 @@ namespace RobocopyUI
             tbFromName = Field("Name", s.FromName);
             tbTest = Field("Testmail an", s.SenderAddress.Length > 0 ? s.SenderAddress : accounts.Values.FirstOrDefault(a => a.Length > 0) ?? "");
             lInfo = AddText(" ", Theme.Muted, Theme.SemiBold(9f), FieldX);
-            lInfo.Height = Px(54);
+            lInfo.Height = Px(38);
             Y = lInfo.Bottom;
             pCommon = End();
 
@@ -168,9 +168,10 @@ namespace RobocopyUI
                                                      " – Anleitung in der Hilfe unter „Bericht per E-Mail“.");
                 UpdateAccount();
             }
+            // Nicht „Visible“ abfragen: Vor dem Anzeigen des Fensters meldet jedes Feld unsichtbar – das Fenster war dann zu niedrig.
             int y = yTop;
-            foreach (var pn in new[] { pSmtp, pOAuth, pApp, pSecret, pCommon })
-                if (pn.Visible) { pn.Top = y; y = pn.Bottom; }
+            foreach (var (pn, show) in new[] { (pSmtp, !oauth), (pOAuth, oauth), (pApp, app), (pSecret, app && pr == OAuthProvider.Google), (pCommon, true) })
+                if (show) { pn.Top = y; y = pn.Bottom; }
             y += Px(14);
             Bar.Top = y;
             ClientSize = new Size(W, Bar.Bottom);
@@ -294,9 +295,21 @@ namespace RobocopyUI
                                    : L.T("Server: ") + s.Server + ":" + s.Port + (s.StartTls ? "  (STARTTLS)" : "");
             string body = L.T("Diese Testmail bestätigt, dass HPC Copy&Sync Berichte auf diesem Weg senden kann.") + "\r\n\r\n" +
                           via + "\r\n" + L.T("Rechner: ") + Environment.MachineName + "\r\n\r\n-- \r\n" + L.T("Gesendet von HPC Copy&Sync " + AppVersion);
+            string html = MailHtml.Page(L.T("Testmail"), Environment.MachineName, L.T("Der E-Mail-Versand funktioniert"), "ok",
+                L.T("Diese Testmail bestätigt, dass HPC Copy&Sync Berichte auf diesem Weg senden kann."),
+                new List<(string, string)>
+                {
+                    (L.T("Versand über"), s.IsOAuth ? OAuthProvider.DisplayName(s.Provider) : $"SMTP-Server {s.Server}:{s.Port}" + (s.StartTls ? " (STARTTLS)" : "")),
+                    (L.T("Absender"), s.SenderAddress),
+                    (L.T("Empfänger"), string.Join(", ", to)),
+                    (L.T("Rechner"), Environment.MachineName),
+                    (L.T("Gesendet"), DateTime.Now.ToString("dd.MM.yyyy HH:mm:ss")),
+                },
+                null, L.T("So sehen auch die Berichte nach geplanten Aufgaben aus: Ergebnis oben, darunter je Auftrag Quelle, Ziel und Kennzahlen. Der vollständige Bericht hängt als Datei an."),
+                AppVersion);
             string err = await Task.Run(() =>
             {
-                try { using (var m = Mailer.Build(s, to, "[HPC Copy&Sync] " + L.T("Testmail"), body, null)) return Mailer.Send(s, pass, m); }
+                try { using (var m = Mailer.Build(s, to, "[HPC Copy&Sync] " + L.T("Testmail"), body, null, html)) return Mailer.Send(s, pass, m); }
                 catch (Exception ex) { return ex.Message; }
             });
             if (IsDisposed) return;

@@ -67,7 +67,7 @@ namespace RobocopyUI
         private readonly double[] hist = new double[120];
         private readonly bool[] histHas = new bool[120];
         private int histLast = -1;
-        private readonly Font bigFont = Theme.SemiBold(28f), tileLabelFont = Theme.Regular(7.5f), tileValueFont = Theme.SemiBold(11.25f),
+        private readonly Font bigFont = Theme.SemiBold(28f), tileLabelFont = Theme.Regular(7.5f), tileValueFont = Theme.SemiBold(11.25f), tileValueFontS = Theme.SemiBold(9.5f), tileValueFontXS = Theme.SemiBold(8.25f),
                               smallFont = Theme.Regular(8.25f), bubbleFont = Theme.SemiBold(8.5f), bubbleFont2 = Theme.Regular(8.25f);
 
         /// <summary>Gewünschte Höhe – mit der Tempokurve ist die Karte höher.</summary>
@@ -259,17 +259,28 @@ namespace RobocopyUI
                 (L.T("Restzeit"), rest, Theme.Heading),
                 (L.T("Daten"), $"{Fmt.Bytes(Math.Min(d.Bytes, d.TotalBytes))} / {Fmt.Bytes(d.TotalBytes)}", Theme.Heading),
                 (L.T("Spitze"), Fmt.Bytes((long)d.Peak) + "/s", Theme.Heading),
-                (L.T("Dateien"), $"{Math.Min(d.Files, d.TotalFiles):N0} {L.T("von")} {d.TotalFiles:N0}", Theme.Heading),
+                (L.T("Dateien"), d.Files < 0 ? $"{d.TotalFiles:N0} {L.T("gesamt")}" : $"{Math.Min(d.Files, d.TotalFiles):N0} {L.T("von")} {d.TotalFiles:N0}", Theme.Heading),
                 (L.T("Laufzeit"), Fmt.Duration(d.Elapsed), Theme.Heading),
             };
             int gx = left + Px(150), gap = Px(6), tw = (right - gx - 2 * gap) / 3, th = Px(42);
+            int tww = tw - Px(18);
+            // schmale Kachel: erst die Datenmenge kürzer schreiben („4,7 / 14,0 GB“), dann alle Werte gemeinsam kleiner – nie abschneiden
+            int Wd(string s, Font f) => TextRenderer.MeasureText(s, f, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine).Width + Px(2);
+            var fonts = new[] { tileValueFont, tileValueFontS, tileValueFontXS };
+            string total = Fmt.Bytes(d.TotalBytes), done = Fmt.Bytes(Math.Min(d.Bytes, d.TotalBytes));
+            int sp = total.LastIndexOf(' ');
+            if (Wd(tiles[2].v, tileValueFontS) > tww && sp > 0 && done.EndsWith(total.Substring(sp)))
+                tiles[2].v = $"{done.Substring(0, done.Length - (total.Length - sp))} / {total}";
+            if (Wd(tiles[2].v, tileValueFontXS) > tww) tiles[2].v = done;      // ganz schmal: nur das Geschaffte, die Summe steht in der Kopfleiste
+            int fi = 0;
+            foreach (var t in tiles) while (fi < fonts.Length - 1 && Wd(t.v, fonts[fi]) > tww) fi++;
             for (int i = 0; i < tiles.Length; i++)
             {
                 var r = new RectangleF(gx + (i % 3) * (tw + gap), top - Px(2) + (i / 3) * (th + gap), tw, th);
                 Theme.FillRound(g, Theme.Surface, Theme.Border, r, Px(7));
-                int tx = (int)r.X + Px(10), tww = tw - Px(16);
+                int tx = (int)r.X + Px(10);
                 TextRenderer.DrawText(g, tiles[i].k.ToUpperInvariant(), tileLabelFont, new Rectangle(tx, (int)r.Y + Px(4), tww, Px(15)), Theme.Muted, one);
-                TextRenderer.DrawText(g, tiles[i].v, tileValueFont, new Rectangle(tx, (int)r.Y + Px(17), tww, Px(22)), tiles[i].c, one);
+                TextRenderer.DrawText(g, tiles[i].v, fonts[fi], new Rectangle(tx, (int)r.Y + Px(17), tw - Px(12), Px(22)), tiles[i].c, one | TextFormatFlags.VerticalCenter);
             }
 
             // Kurve

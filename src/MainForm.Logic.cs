@@ -294,11 +294,12 @@ namespace RobocopyUI
                     double rate = active.TotalSeconds >= 2 ? bytes / active.TotalSeconds : 0;
                     var parts = new List<string>();
                     double pct = -1;
+                    bool noFileList = runNoFileList;      // /NFL: robocopy nennt keine Dateien – nur die Bytes zählen
                     if (t.HasTotals)
                     {
                         pct = t.TotalBytes > 0 ? 100.0 * bytes / t.TotalBytes : 100.0 * files / Math.Max(1, t.TotalFiles);
                         pct = Math.Max(0, Math.Min(99, pct));
-                        parts.Add($"{Math.Min(files, t.TotalFiles):N0} von {t.TotalFiles:N0} Dateien");
+                        parts.Add(noFileList ? $"{t.TotalFiles:N0} Dateien" : $"{Math.Min(files, t.TotalFiles):N0} von {t.TotalFiles:N0} Dateien");
                         parts.Add($"{Fmt.Bytes(Math.Min(bytes, t.TotalBytes))} {L.T("von")} {Fmt.Bytes(t.TotalBytes)}");
                     }
                     else
@@ -328,7 +329,7 @@ namespace RobocopyUI
                         {
                             Title = title, Badge = lb, Detail = string.Join("  ·  ", extra),
                             Percent = pct, Rate = now, AvgRate = rate, Peak = Math.Max(peakRate, now),
-                            Bytes = bytes, TotalBytes = t.TotalBytes, Files = files, TotalFiles = t.TotalFiles,
+                            Bytes = bytes, TotalBytes = t.TotalBytes, Files = noFileList ? -1 : files, TotalFiles = t.TotalFiles,
                             Remaining = rate > 0 && t.TotalBytes > bytes && active.TotalSeconds > 4 ? TimeSpan.FromSeconds((t.TotalBytes - bytes) / rate) : (TimeSpan?)null,
                             Elapsed = ActiveTime(opStart, TimeSpan.Zero), Paused = paused, Color = ModeColors.For(runColorMode)
                         });
@@ -355,6 +356,7 @@ namespace RobocopyUI
 
         // Ausgabe von robocopy steckt mit in seinen Schreib-Bytes: Fenster 1 Byte je Zeichen, Protokoll 1 bzw. Unicode 2 Bytes
         private int ioLogFactor = 1;
+        private bool runNoFileList;            // Lauf mit /NFL: Dateizahl während des Kopierens unbekannt
 
         private void UpdatePauseUi()
         {
@@ -825,14 +827,15 @@ namespace RobocopyUI
                     }
                 }
 
-                // 2) Vorab-Analyse für Prozent und Restzeit
+                // 2) Vorab-Analyse für Prozent und Restzeit – auch mit „Nur Zusammenfassung“ (/NFL /NDL): Die Analyse listet ohnehin
+                //    keine Dateien auf, und ohne Summen gäbe es weder die Tempokurve noch das Kopieren ohne /MT bei wenigen großen Dateien.
                 long totalFiles = 0, totalBytes = 0;
-                if (!dryRun && s.PreScan && !s.SummaryOnly && listSum != null)
+                if (!dryRun && s.PreScan && listSum != null)
                 {
                     totalFiles = listSum.FilesCopied; totalBytes = listSum.BytesCopied;
                     Log($"Analyse: {totalFiles:N0} Dateien ({Fmt.Bytes(totalBytes)}) zu kopieren, {listSum.FilesSkipped:N0} bereits aktuell");
                 }
-                else if (!dryRun && s.PreScan && !s.SummaryOnly)
+                else if (!dryRun && s.PreScan)
                 {
                     phase = Phase.Scan;
                     SetStatus("Analyse läuft …");
@@ -868,6 +871,7 @@ namespace RobocopyUI
                         ? "Eine große Datei: Es wird ohne /MT kopiert, damit der Fortschritt innerhalb der Datei sichtbar ist."
                         : $"{totalFiles:N0} große Dateien: Es wird ohne /MT kopiert, damit der Fortschritt innerhalb der Dateien sichtbar ist.");
                 }
+                runNoFileList = args.Any(a => a.Equals("/NFL", StringComparison.OrdinalIgnoreCase));
                 tracker = new RunTracker(src, totalFiles, totalBytes)
                 {
                     LinesBeforeCopy = !args.Any(a => a.StartsWith("/MT", StringComparison.OrdinalIgnoreCase))

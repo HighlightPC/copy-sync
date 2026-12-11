@@ -247,7 +247,7 @@ Mehrere Einträge trennen Sie mit einem Semikolon (`;`). Das Sternchen `*` steht
 
 - **Protokolldatei** – schreibt die ganze Ausgabe zusätzlich in eine Textdatei.
 - **Bericht** – erstellt nach jedem Lauf automatisch einen Bericht als PDF oder HTML (siehe [Bericht](#bericht)).
-- **Nur Zusammenfassung** – keine Liste der einzelnen Dateien. Sinnvoll bei sehr vielen Dateien. Dann ist keine Prüfung möglich.
+- **Nur Zusammenfassung** – keine Liste der einzelnen Dateien. Sinnvoll bei sehr vielen Dateien. Dann ist keine Prüfung möglich. Fortschritt, Tempo und Restzeit erscheinen wie gewohnt; nur der Zähler „x von y Dateien“ entfällt, weil robocopy die einzelnen Dateien nicht meldet.
 - **Weitere Parameter** – für Kenner von robocopy. Der Text geht unverändert an robocopy.
 
 <a id="befehl"></a>
@@ -393,7 +393,7 @@ Hier können Sie Aufgaben bearbeiten, sofort starten, pausieren, duplizieren und
    - **Microsoft 365** (auch Outlook.com, Hotmail) oder **Gmail** (auch Google Workspace): **Anmelden …** öffnet die Anmeldeseite des Anbieters im Browser – mit Mehrfaktor-Anmeldung, wie Sie es gewohnt sind. Dort erlauben Sie das Senden von E-Mails. Copy&Sync sieht Ihr Kennwort nie und darf nur senden, nicht lesen. Abgesendet wird vom angemeldeten Konto. Die Freigabe liegt verschlüsselt im Datenordner und gilt nur für Ihr Windows-Konto. Ein App-Kennwort ist nicht nötig; Microsoft schaltet die Anmeldung mit Kennwort per SMTP bei Microsoft 365 ab Ende 2026 schrittweise ab.
    - **SMTP-Server** für alle anderen Anbieter: SMTP-Server, Port 587, Benutzer, Kennwort und Absender eintragen. Das Kennwort verwahrt die Windows-Anmeldeinformationsverwaltung. Port 465 wird nicht unterstützt.
 
-   Danach eine **Testmail** senden.
+   Danach eine **Testmail** senden. Sie sieht aus wie die späteren Berichte: farbiger Kopf mit dem Ergebnis, darunter die Angaben als Übersicht.
 2. In der Aufgabe unter **Meldungen › E-Mail** wählen Sie **Bei Fehler** oder **Immer** und tragen die **Empfänger** ein (mehrere mit `;` getrennt).
 
 Die E-Mail nennt im Betreff Aufgabe, Ergebnis und Rechner, im Text je Auftrag Quelle, Ziel, kopierte Dateien, Fehler und Prüfung. Der Bericht hängt als HTML-Datei an – oder als PDF, wenn das Profil einen PDF-Bericht speichert. Ging das Senden schief, steht der Grund im Protokoll der Aufgabe und im Diagnoseprotokoll.
@@ -449,13 +449,14 @@ Liegt das Ziel in OneDrive (oder einem anderen synchronisierten Ordner), gibt es
 <a id="einstellungen"></a>
 ## Einstellungen, Sprache und Aussehen
 
-**Extras › Einstellungen** (Strg+,). Links wählen Sie den Bereich, rechts stehen seine Einstellungen:
+**Extras › Einstellungen** (Strg+,). Links wählen Sie den Bereich, rechts stehen seine Einstellungen. Das Fenster lässt sich am Rand größer und kleiner ziehen; passt eine Seite nicht ganz hinein, rollt sie.
 
 ![Die Einstellungen](../img/de/einstellungen.png)
 
 **Allgemein**
 
 - **Sprache** – Deutsch oder Englisch. Beim allerersten Start nimmt das Programm die Sprache, die im Setup gewählt wurde, sonst die Sprache von Windows. Weitere Sprachen lassen sich als Sprachpaket ergänzen (siehe unten).
+- **Sprachpakete** – eigene Übersetzungen, siehe unten.
 - **Vor Verschieben und Synchronisieren nachfragen** – die Sicherheitsfrage vor dem Start.
 - **Immer als Administrator starten** – siehe unten.
 - **Nach neuen Versionen suchen** – einmal pro Woche fragt das Programm bei GitHub nach, ob es eine neue Version gibt, und bietet dann an, die Download-Seite zu öffnen. Es wird nichts heruntergeladen oder installiert, und es werden keine Einstellungen, Pfade oder Kennungen übertragen – GitHub erfährt wie bei jedem Seitenaufruf nur die IP-Adresse. Von Hand jederzeit über **Hilfe › Nach neuer Version suchen**.
@@ -469,7 +470,6 @@ Liegt das Ziel in OneDrive (oder einem anderen synchronisierten Ordner), gibt es
 
 - **Schlanke Scrollbalken** – moderne, schmale Rollbalken. Ausgeschaltet verwendet das Programm die Rollbalken von Windows.
 - **Hilfe-Punkte anzeigen** – die kleinen „?“ an den Kacheln.
-- **Sprachpakete** – siehe unten.
 
 **Dashboard**
 
@@ -488,7 +488,7 @@ Liegt das Ziel in OneDrive (oder einem anderen synchronisierten Ordner), gibt es
 
 **Eigene Sprachpakete**
 
-Unter **Sprachpakete** exportiert **Vorlage exportieren** eine Datei mit allen Texten. Kopieren Sie die Datei, benennen Sie sie in `xx.lang.json` um (`xx` = Sprachkürzel, z. B. `fr`) und tragen Sie die Übersetzungen ein. Beim nächsten Öffnen der Einstellungen erscheint die Sprache in der Liste.
+Unter **Allgemein › Sprachpakete** exportiert **Vorlage exportieren** eine Datei mit allen Texten. Kopieren Sie die Datei, benennen Sie sie in `xx.lang.json` um (`xx` = Sprachkürzel, z. B. `fr`) und tragen Sie die Übersetzungen ein. Beim nächsten Öffnen der Einstellungen erscheint die Sprache in der Liste.
 
 <a id="hilfepunkte"></a>
 ## Hilfe-Punkte

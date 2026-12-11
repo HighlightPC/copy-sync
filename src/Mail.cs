@@ -166,8 +166,50 @@ namespace RobocopyUI
             return sb.ToString();
         }
 
-        /// <summary>Nachricht zusammenstellen (ohne zu senden) – getrennt, damit sie sich testen lässt.</summary>
-        public static MailMessage Build(MailSettings s, IEnumerable<string> to, string subject, string body, IEnumerable<string> attachments)
+        /// <summary>Dieselbe Nachricht als HTML im Stil der Berichte (der Text oben bleibt als Ersatz für reine Text-Programme).</summary>
+        public static string BodyHtml(string taskName, string summary, int exitCode, DateTime started, TimeSpan duration,
+                                      IList<RunRecord> runs, string computer, string appVersion, string attachmentNote, string level, bool dryRun)
+        {
+            var facts = new List<(string, string)>
+            {
+                (L.T("Aufgabe"), taskName),
+                (L.T("Ergebnis"), L.T(summary)),
+                (L.T("Gestartet"), started.ToString("dd.MM.yyyy HH:mm:ss")),
+                (L.T("Dauer"), Fmt.Duration(duration)),
+                (L.T("Exitcode"), exitCode + "  (" + L.T(Robo.ExitCodeText(exitCode)) + ")"),
+            };
+            var list = new List<MailHtml.Run>();
+            foreach (var r in runs ?? new List<RunRecord>())
+            {
+                var run = new MailHtml.Run
+                {
+                    Title = (r.Name.Length > 0 ? r.Name + "  ·  " : "") + L.T(r.ModeName) + "  ·  " + L.T(ReportBuilder.LevelText(r.Level, r.DryRun)),
+                    Level = r.DryRun ? "dry" : r.Level, Source = r.Source, Destination = r.Destination,
+                };
+                if (r.NotStarted) run.Notes.Add(L.T(r.Status));
+                else
+                {
+                    run.Tiles.Add((L.T("Kopiert"), $"{r.Copied:N0}", ""));
+                    run.Tiles.Add((L.T("Datenmenge"), Fmt.Bytes(r.CopiedBytes), ""));
+                    run.Tiles.Add((L.T("Fehler"), $"{r.Failed:N0}", r.Failed > 0 ? "error" : "ok"));
+                    if (r.VerifyOk >= 0) run.Tiles.Add((L.T("Prüfung"), r.VerifyProblems > 0 ? $"{r.VerifyProblems:N0} " + L.T("Abw.") : L.T("in Ordnung"), r.VerifyProblems > 0 ? "warn" : "ok"));
+                    if (r.Failures != null)
+                    {
+                        foreach (var f in r.Failures.Take(10)) run.Notes.Add("• " + f.Display + "  –  " + L.T(f.ErrorText));
+                        if (r.Failures.Count > 10) run.Notes.Add(L.T($"… und {r.Failures.Count - 10:N0} weitere"));
+                    }
+                }
+                list.Add(run);
+            }
+            string verdict = dryRun ? L.T("Testlauf – es wurde nichts verändert.")
+                           : runs != null && runs.Count > 0 ? L.T(ReportBuilder.Summary(runs)) : L.T(summary);
+            return MailHtml.Page(L.T("Sicherungsnachweis"), computer, L.T($"Geplante Aufgabe „{taskName}“"),
+                                 dryRun ? "dry" : level, verdict, facts, list, attachmentNote == null ? null : L.T(attachmentNote), appVersion);
+        }
+
+        /// <summary>Nachricht zusammenstellen (ohne zu senden) – getrennt, damit sie sich testen lässt.
+        /// html: optional dieselbe Nachricht als HTML (der Text bleibt als Ersatz erhalten).</summary>
+        public static MailMessage Build(MailSettings s, IEnumerable<string> to, string subject, string body, IEnumerable<string> attachments, string html = null)
         {
             var m = new MailMessage
             {
@@ -176,6 +218,11 @@ namespace RobocopyUI
                 Body = body, BodyEncoding = Encoding.UTF8, IsBodyHtml = false,
             };
             foreach (var a in to) m.To.Add(a);
+            if (!string.IsNullOrEmpty(html))
+            {
+                m.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(body, Encoding.UTF8, "text/plain"));
+                m.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(html, Encoding.UTF8, "text/html"));
+            }
             foreach (var f in attachments ?? Enumerable.Empty<string>())
                 if (File.Exists(f)) m.Attachments.Add(new Attachment(f));
             return m;

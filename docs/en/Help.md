@@ -247,7 +247,7 @@ Separate several entries with a semicolon (`;`). The asterisk `*` stands for any
 
 - **Log file** – additionally writes the whole output to a text file.
 - **Report** – automatically creates a report as PDF or HTML after every run (see [Report](#bericht)).
-- **Summary only** – no list of the individual files. Useful with very many files. Verification is then not possible.
+- **Summary only** – no list of the individual files. Useful with very many files. Verification is then not possible. Progress, speed and time left appear as usual; only the counter "x of y files" is missing, because robocopy does not report the individual files.
 - **Additional parameters** – for robocopy experts. The text is passed to robocopy unchanged.
 
 <a id="befehl"></a>
@@ -393,7 +393,7 @@ Here you can edit tasks, start them right away, pause, duplicate and delete them
    - **Microsoft 365** (also Outlook.com, Hotmail) or **Gmail** (also Google Workspace): **Sign in …** opens the provider's sign-in page in the browser – with multi-factor authentication as usual. There you allow sending e-mail. Copy&Sync never sees your password and may only send, not read. Mail is sent from the signed-in account. The permission is stored encrypted in the data folder and only works for your Windows account. No app password is needed; Microsoft is phasing out password sign-in over SMTP for Microsoft 365 from the end of 2026.
    - **SMTP server** for all other providers: enter SMTP server, port 587, user, password and sender. The password is kept by the Windows Credential Manager. Port 465 is not supported.
 
-   Then send a **test message**.
+   Then send a **test message**. It looks like the later reports: a coloured header with the result, the details below as an overview.
 2. In the task under **Notifications › E-mail**, choose **On error** or **Always** and enter the **recipients** (separate several with `;`).
 
 The subject names the task, the result and the computer; the text lists source, destination, copied files, errors and verification for each job. The report is attached as an HTML file – or as a PDF if the profile saves a PDF report. If sending fails, the reason is in the task's log and in the diagnostic log.
@@ -449,13 +449,14 @@ If the destination is inside OneDrive (or another synchronized folder), there ar
 <a id="einstellungen"></a>
 ## Settings, language and appearance
 
-**Tools › Settings** (Ctrl+,). Choose the section on the left; its settings are on the right:
+**Tools › Settings** (Ctrl+,). Choose the section on the left; its settings are on the right. Drag the edge to make the window larger or smaller; a page that does not fit scrolls.
 
 ![The settings](../img/en/einstellungen.png)
 
 **General**
 
 - **Language** – German or English. On its very first start the program uses the language chosen in the setup, otherwise the language of Windows. More languages can be added as a language pack (see below).
+- **Language packs** – your own translations, see below.
 - **Ask for confirmation before Move and Synchronize** – the safety question before starting.
 - **Always start as administrator** – see below.
 - **Check for new versions** – once a week the program asks GitHub whether there is a new version and then offers to open the download page. Nothing is downloaded or installed, and no settings, paths or identifiers are sent – as with any web page, GitHub only sees the IP address. Check by hand at any time with **Help › Check for a new version**.
@@ -469,7 +470,6 @@ If the destination is inside OneDrive (or another synchronized folder), there ar
 
 - **Slim scroll bars** – modern, narrow scroll bars. When switched off, the program uses the Windows scroll bars.
 - **Show help dots** – the small “?” marks on the tiles.
-- **Language packs** – see below.
 
 **Dashboard**
 
@@ -488,7 +488,7 @@ If the destination is inside OneDrive (or another synchronized folder), there ar
 
 **Your own language packs**
 
-Under **Language packs**, **Export template** exports a file with all texts. Copy the file, rename it to `xx.lang.json` (`xx` = language code, e.g. `fr`) and enter the translations. The next time you open the settings, the language appears in the list.
+Under **General › Language packs**, **Export template** exports a file with all texts. Copy the file, rename it to `xx.lang.json` (`xx` = language code, e.g. `fr`) and enter the translations. The next time you open the settings, the language appears in the list.
 
 <a id="hilfepunkte"></a>
 ## Help dots

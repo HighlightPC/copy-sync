@@ -1661,6 +1661,24 @@
   "„{0}“ ausgeblendet – zurückholen unter Ansicht › Bausteine.": "“{0}” hidden – bring it back under View › Building blocks.",
   "Die Kacheln sind fixiert – erst unter Ansicht › Kacheln fixieren lösen.": "The tiles are locked – unlock them first under View › Lock tiles.",
   "Fortschritt – Pause (F8) und Stoppen (Umschalt+F5)": "Progress – pause (F8) and stop (Shift+F5)",
-  "noch {0}": "{0} left"
+  "noch {0}": "{0} left",
+  "Sprache, Start, Updates": "Language, start, updates",
+  "Design, Dunkelmodus, Bildlauf": "Design, dark mode, scrolling",
+  "Kopieren · Verschieben · Synchronisieren": "Copy · Move · Synchronize",
+  "gesamt": "in total",
+  "Abw.": "diff.",
+  "Aufgabe": "Task",
+  "Datenmenge": "Data",
+  "Der E-Mail-Versand funktioniert": "Sending e-mail works",
+  "Exitcode": "Exit code",
+  "Gesendet": "Sent",
+  "Gestartet": "Started",
+  "Rechner": "Computer",
+  "Sicherungsnachweis": "Proof of backup",
+  "So sehen auch die Berichte nach geplanten Aufgaben aus: Ergebnis oben, darunter je Auftrag Quelle, Ziel und Kennzahlen. Der vollständige Bericht hängt als Datei an.": "This is what the reports after scheduled tasks look like too: the result on top, below it source, destination and key figures for each job. The full report is attached as a file.",
+  "Testlauf – es wurde nichts verändert.": "Test run – nothing was changed.",
+  "Versand über": "Sent via",
+  "in Ordnung": "OK",
+  "Gesendet von HPC Copy&Sync {0}": "Sent by HPC Copy&Sync {0}"
  }
 }

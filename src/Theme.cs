@@ -75,10 +75,14 @@ namespace RobocopyUI
         public static float Scale = 1f;
         public static int Px(double v) => (int)Math.Round(v * Scale);
 
-        public static Font Regular(float size) => new Font("Segoe UI", size, FontStyle.Regular);
+        /// <summary>Nur für Bildschirmprüfungen ohne Windows: Schriften wie bei höherer Skalierung vergrößern (sonst immer 1).</summary>
+        internal static float FontZoom = 1f;
+
+        public static Font Regular(float size) => new Font("Segoe UI", size * FontZoom, FontStyle.Regular);
 
         public static Font SemiBold(float size)
         {
+            size *= FontZoom;
             try
             {
                 var f = new Font("Segoe UI Semibold", size);
@@ -192,6 +196,22 @@ namespace RobocopyUI
             BackColor = Theme.Dark;
         }
 
+        /// <summary>Rechtes Ende von Logo, Titel und Marken – mit oder ohne Untertitel (für den Fortschritt rechts daneben).</summary>
+        public int ContentRight(bool withSubtitle)
+        {
+            int x = Theme.Px(22);
+            if (logo != null) { int h = Theme.Px(54); x += (int)(logo.Width * (h / (float)logo.Height)) + Theme.Px(22); }
+            x += Theme.Px(20);
+            int right = x + Theme.Measure(title, titleFont).Width;
+            if (!string.IsNullOrEmpty(Badge))
+            {
+                right += Theme.Px(14) + Theme.Measure(Badge, badgeFont).Width + Theme.Px(12);
+                if (!string.IsNullOrEmpty(Badge2)) right += Theme.Px(8) + Theme.Measure(Badge2, badgeFont).Width + Theme.Px(14);
+            }
+            if (withSubtitle) right = Math.Max(right, x + Theme.Px(1) + Theme.Measure(subtitle, subFont).Width);
+            return right;
+        }
+
         /// <summary>Klick auf den Hell/Dunkel-Schalter rechts im Kopf.</summary>
         public event EventHandler ThemeClick;
         private bool hotToggle;
@@ -275,12 +295,11 @@ namespace RobocopyUI
                         TextFormatFlags.NoPrefix | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
                 }
             }
-            // rechts kann der Fortschritt sitzen: Untertitel davor kürzen
+            // rechts kann der Fortschritt sitzen: Untertitel nur ganz oder gar nicht (nie angeschnitten oder überdeckt)
             int subRight = Width - Theme.Px(80);
             foreach (Control c in Controls) if (c.Visible) subRight = Math.Min(subRight, c.Left - Theme.Px(16));
-            if (subRight - x > Theme.Px(80))
-                TextRenderer.DrawText(g, subtitle, subFont, new Rectangle(x + Theme.Px(1), ty + ts.Height - Theme.Px(2), subRight - x, Theme.Px(20)), Theme.Mint,
-                    TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+            if (x + Theme.Px(1) + Theme.Measure(subtitle, subFont).Width <= subRight)
+                TextRenderer.DrawText(g, subtitle, subFont, new Point(x + Theme.Px(1), ty + ts.Height - Theme.Px(2)), Theme.Mint, TextFormatFlags.NoPrefix);
             using (var accent = new SolidBrush(Theme.Accent))
                 g.FillRectangle(accent, 0, Height - Theme.Px(3), Width, Theme.Px(3));
             DrawToggle(g);
@@ -318,8 +337,10 @@ namespace RobocopyUI
                 // ohne Titel sitzen die Knöpfe rechts neben dem Inhalt
                 if (title == null) Padding = value ? new Padding(basePad.Left, basePad.Top, basePad.Right + Theme.Px(22), basePad.Bottom) : basePad;
                 Invalidate();
+                EditableChanged?.Invoke();
             }
         }
+        public event Action EditableChanged;
         public event Action HideRequested;
 
         public Card(string title, bool fill = false)
@@ -677,17 +698,40 @@ namespace RobocopyUI
             Size = GetPreferredSize(Size.Empty);
         }
 
-        public override Size GetPreferredSize(Size proposedSize)
+        private int maxWidth;
+        /// <summary>Breiteste erlaubte Ausdehnung (0 = unbegrenzt): Titel und Beschreibung brechen dann um, statt abgeschnitten zu werden.</summary>
+        public int MaxWidth
         {
-            var t = TextRenderer.MeasureText(Text, titleFont, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
-            int w = t.Width, h = t.Height;
+            get => maxWidth;
+            set
+            {
+                if (maxWidth == value) return;
+                maxWidth = value;
+                if (AutoSize) Size = GetPreferredSize(Size.Empty);
+                Invalidate();
+            }
+        }
+
+        private const TextFormatFlags Wrap = TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak;
+        /// <summary>Breite für den Text und die Größen von Titel und Beschreibung darin.</summary>
+        private void MeasureParts(out int textW, out Size t, out Size d)
+        {
+            int limit = maxWidth > 0 ? Math.Max(Theme.Px(80), maxWidth - TrackW - Gap - Theme.Px(4)) : int.MaxValue;
+            t = TextRenderer.MeasureText(Text, titleFont, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
+            if (t.Width > limit) t = TextRenderer.MeasureText(Text, titleFont, new Size(limit, 0), Wrap);
+            d = Size.Empty;
             if (!string.IsNullOrEmpty(description))
             {
-                var d = TextRenderer.MeasureText(description, descFont, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
-                w = Math.Max(w, d.Width);
-                h += d.Height;
+                d = TextRenderer.MeasureText(description, descFont, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
+                if (d.Width > limit) d = TextRenderer.MeasureText(description, descFont, new Size(limit, 0), Wrap);
             }
-            return new Size(TrackW + Gap + w + Theme.Px(4), Math.Max(TrackH, h) + Theme.Px(4));
+            textW = Math.Min(limit, Math.Max(t.Width, d.Width));
+        }
+
+        public override Size GetPreferredSize(Size proposedSize)
+        {
+            MeasureParts(out int w, out var t, out var d);
+            return new Size(TrackW + Gap + w + Theme.Px(4), Math.Max(TrackH, t.Height + d.Height) + Theme.Px(4));
         }
 
         protected override void OnTextChanged(EventArgs e) { base.OnTextChanged(e); if (AutoSize) Size = GetPreferredSize(Size.Empty); }
@@ -700,8 +744,9 @@ namespace RobocopyUI
             var g = e.Graphics;
             g.Clear(Theme.ParentBack(this));
             Theme.Smooth(g);
-            var t = TextRenderer.MeasureText(Text, titleFont, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
-            int trackY = string.IsNullOrEmpty(description) ? (Height - TrackH) / 2 : Theme.Px(2) + Math.Max(0, (t.Height - TrackH) / 2) + Theme.Px(1);
+            MeasureParts(out int textW, out var t, out var dsz);
+            int lineH = TextRenderer.MeasureText("Ag", titleFont, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine).Height;
+            int trackY = string.IsNullOrEmpty(description) && t.Height <= lineH ? (Height - TrackH) / 2 : Theme.Px(2) + Math.Max(0, (lineH - TrackH) / 2) + Theme.Px(1);
             var tr = new RectangleF(1, trackY, TrackW - 2, TrackH);
             Color track = !Enabled ? Theme.Border : Checked ? (hover ? Theme.PrimaryHover : Theme.Primary) : (hover ? Theme.Muted : Theme.BorderStrong);
             Theme.FillRound(g, track, Color.Empty, tr, TrackH / 2f, 0);
@@ -715,9 +760,9 @@ namespace RobocopyUI
                 g.DrawPath(pen, path);
             }
             int x = TrackW + Gap;
-            TextRenderer.DrawText(g, Text, titleFont, new Point(x, Theme.Px(2)), Enabled ? Theme.Heading : Theme.Disabled, TextFormatFlags.NoPrefix);
+            TextRenderer.DrawText(g, Text, titleFont, new Rectangle(x, Theme.Px(2), textW + Theme.Px(4), t.Height), Enabled ? Theme.Heading : Theme.Disabled, Wrap);
             if (!string.IsNullOrEmpty(description))
-                TextRenderer.DrawText(g, description, descFont, new Point(x, Theme.Px(2) + t.Height), Enabled ? Theme.Muted : Theme.Disabled, TextFormatFlags.NoPrefix);
+                TextRenderer.DrawText(g, description, descFont, new Rectangle(x, Theme.Px(2) + t.Height, textW + Theme.Px(4), dsz.Height), Enabled ? Theme.Muted : Theme.Disabled, Wrap);
         }
     }
 
@@ -750,6 +795,9 @@ namespace RobocopyUI
         protected override void OnEnabledChanged(EventArgs e) { Invalidate(); base.OnEnabledChanged(e); }
 
         private int TextLeft => Theme.Px(14) + Theme.Px(16) + Theme.Px(10);
+
+        /// <summary>Breite, ab der der Titel vollständig lesbar ist.</summary>
+        public int TitleWidth => TextLeft + TextRenderer.MeasureText(Text, titleFont, Size.Empty, TextFormatFlags.NoPrefix).Width + Theme.Px(10);
 
         /// <summary>Höhe, bei der die Beschreibung in dieser Breite vollständig lesbar ist.</summary>
         public int NeededHeight(int width)
@@ -1148,9 +1196,20 @@ namespace RobocopyUI
             Invalidate();
         }
 
+        private int maxWidth;
+        /// <summary>Breiteste erlaubte Ausdehnung (0 = unbegrenzt): die Segmente rücken dann enger zusammen, statt rechts abgeschnitten zu werden.</summary>
+        public int MaxWidth { get => maxWidth; set { if (maxWidth == value) return; maxWidth = value; Relayout(); Invalidate(); } }
+
         private void Relayout()
         {
-            int pad = Theme.Px(14), x = Theme.Px(3), h = Theme.Px(fontSizeHeight());
+            int pad = Theme.Px(14);
+            while (!Place(pad) && pad > Theme.Px(5)) pad -= Theme.Px(1) > 0 ? Theme.Px(1) : 1;
+        }
+
+        /// <summary>Segmente mit diesem Innenabstand anordnen; false, wenn es breiter als erlaubt wird.</summary>
+        private bool Place(int pad)
+        {
+            int x = Theme.Px(3), h = Theme.Px(fontSizeHeight());
             rects = new Rectangle[items.Length];
             for (int i = 0; i < items.Length; i++)
             {
@@ -1162,6 +1221,7 @@ namespace RobocopyUI
                 x += w;
             }
             Size = new Size(x + Theme.Px(3), h);
+            return maxWidth <= 0 || Width <= maxWidth;
         }
 
         private int fontSizeHeight() => font.Size >= 9.5f ? 34 : 30;

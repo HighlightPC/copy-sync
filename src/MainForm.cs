@@ -140,7 +140,7 @@ namespace RobocopyUI
         {
             cli = options ?? new CliOptions();
             if (cli.Minimized) WindowState = FormWindowState.Minimized;
-            using (var g = Graphics.FromHwnd(IntPtr.Zero)) Theme.Scale = g.DpiX / 96f;
+            using (var g = Graphics.FromHwnd(IntPtr.Zero)) Theme.Scale = g.DpiX / 96f * Theme.FontZoom;   // FontZoom: nur Bildschirmprüfung
             Font = Theme.Regular(9.75f);
             Text = AppName + " – Kopieren mit Original-Zeitstempeln";
             BackColor = Theme.Surface;
@@ -226,11 +226,24 @@ namespace RobocopyUI
             ForeColor = Theme.Text, Margin = new Padding(Px(2), Px(3), Px(10), Px(3))
         };
 
-        private static Label NewInfo(string text) => new Label
+        private static Label NewInfo(string text)
         {
-            Text = text, AutoSize = true, Anchor = AnchorStyles.Left, UseMnemonic = false, ForeColor = Theme.Muted,
-            Font = Theme.Regular(8.75f), MaximumSize = new Size(Px(660), 0), Margin = new Padding(Px(2), Px(8), Px(2), Px(2))
-        };
+            var l = new Label
+            {
+                Text = text, AutoSize = true, Anchor = AnchorStyles.Left, UseMnemonic = false, ForeColor = Theme.Muted,
+                Font = Theme.Regular(8.75f), MaximumSize = new Size(Px(660), 0), Margin = new Padding(Px(2), Px(8), Px(2), Px(2))
+            };
+            // in schmalen Kacheln auf die vorhandene Breite umbrechen – sonst fehlt die letzte Zeile
+            EventHandler fit = (s, e) =>
+            {
+                if (l.Parent == null || l.Parent.ClientSize.Width < Px(60)) return;
+                int w = Math.Max(Px(120), Math.Min(Px(660), l.Parent.ClientSize.Width - l.Left - l.Margin.Right - l.Parent.Padding.Right));
+                if (l.MaximumSize.Width != w) l.MaximumSize = new Size(w, 0);
+            };
+            l.ParentChanged += (s, e) => { if (l.Parent != null) { l.Parent.SizeChanged += fit; fit(s, e); } };
+            l.LocationChanged += fit;
+            return l;
+        }
 
         private static TextBox NewText() => new TextBox();
 
@@ -369,7 +382,7 @@ namespace RobocopyUI
         private void BuildUi()
         {
             // --- Kopf + Menü ---------------------------------------------------------
-            var header = new HeaderPanel(LoadLogo(), "Copy&Sync", "Kopieren · Verschieben · Synchronisieren · Abgleichen – mit Original-Zeitstempeln");
+            var header = new HeaderPanel(LoadLogo(), "Copy&Sync", "Kopieren · Verschieben · Synchronisieren");
             header.Badge = "v" + AppVer;
             if (ShowsAdmin) header.Badge2 = L.T("Administrator");
             header.ThemeClick += (s, e) => ToggleDark();
@@ -417,6 +430,22 @@ namespace RobocopyUI
             gMode.Controls.Add(rbTwoWay, 3, 0);
             ModeTile.Fit((ModeTile)rbCopy, (ModeTile)rbMove, (ModeTile)rbMirror, (ModeTile)rbTwoWay);
             var cardMode = NewCard("Modus", gMode);
+            // schmale Spalte: zwei Reihen mit je zwei Kacheln, damit kein Titel abgeschnitten wird
+            var modeTiles = new[] { (ModeTile)rbCopy, (ModeTile)rbMove, (ModeTile)rbMirror, (ModeTile)rbTwoWay };
+            int modeNeed = modeTiles.Max(t => t.TitleWidth + t.Margin.Horizontal);
+            void fitModes()
+            {
+                int cols = gMode.Width >= 4 * modeNeed || gMode.Width < Px(80) ? 4 : 2;
+                if (gMode.ColumnCount == cols) return;
+                gMode.SuspendLayout();
+                gMode.ColumnStyles.Clear(); gMode.RowStyles.Clear();
+                gMode.ColumnCount = cols; gMode.RowCount = 4 / cols;
+                for (int i = 0; i < cols; i++) gMode.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / cols));
+                for (int i = 0; i < 4 / cols; i++) gMode.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                for (int i = 0; i < 4; i++) gMode.SetCellPosition(modeTiles[i], new TableLayoutPanelCellPosition(i % cols, i / cols));
+                gMode.ResumeLayout();
+            }
+            gMode.SizeChanged += (s, e) => fitModes();
             AddHelp(cardMode, "mode");
 
             // --- Optionen (Navigation + Seiten) ----------------------------------------------
@@ -556,13 +585,43 @@ namespace RobocopyUI
             var pages = new Control[] { p1, p2, p3n, p3, p5, p4 };
             var pageHost = new Panel { Dock = DockStyle.Top, Height = Px(280), AutoScroll = true, BackColor = Theme.Card, Margin = new Padding(0, Px(10), 0, 0) };
             foreach (var p in pages) { p.Visible = false; pageHost.Controls.Add(p); }
-            // Höhe = höchste Seite, damit nichts abgeschnitten wird und kein Leerraum entsteht
-            Load += (s, e) =>
+            // Höhe = die gerade gezeigte Seite: nichts abgeschnitten und kein Leerraum unter kurzen Seiten
+            int fitW = -1;
+            Action fitPage = () =>
             {
-                int h = 0;
-                foreach (var p in pages) h = Math.Max(h, p.GetPreferredSize(new Size(pageHost.ClientSize.Width, 0)).Height);
-                if (h > 0) pageHost.Height = h + Px(4);
+                var cur = pages[Math.Max(0, Math.Min(pages.Length - 1, optPage))];
+                int h = cur.GetPreferredSize(new Size(pageHost.ClientSize.Width, 0)).Height;
+                if (h > 0 && pageHost.Height != h + Px(4)) pageHost.Height = h + Px(4);
             };
+            // schmale Spalte: Schalter- und Hinweistexte brechen um, Zeilen mit mehreren Feldern laufen in die nächste Zeile,
+            // nichts ragt rechts hinaus (Auswahlfelder passt das Raster selbst an)
+            Action fitOptions = () =>
+            {
+                int W = pageHost.ClientSize.Width - Px(4);
+                if (W < Px(120)) return;
+                int offset(Control c) { int x = 0; for (var k = c; k != null && k != pageHost; k = k.Parent) x += k.Left; return Math.Max(0, x); }
+                void walk(Control parent)
+                {
+                    foreach (Control c in parent.Controls)
+                    {
+                        int room = Math.Max(Px(120), W - offset(c) - c.Margin.Right);
+                        if (c is ToggleSwitch t) t.MaxWidth = room;
+                        else if (c is Segmented sg) sg.MaxWidth = room;
+                        else if (c is FlowLayoutPanel f)
+                        {
+                            if (!f.WrapContents) f.WrapContents = true;
+                            if (f.MaximumSize.Width != room) f.MaximumSize = new Size(room, 0);
+                            walk(f);
+                        }
+                        else if (c is TableLayoutPanel) walk(c);
+                    }
+                }
+                pageHost.SuspendLayout();
+                for (int pass = 0; pass < 2; pass++) foreach (var p in pages) walk(p);   // zweiter Durchgang: Spalten haben sich gesetzt
+                pageHost.ResumeLayout(true);
+            };
+            Load += (s, e) => { fitOptions(); fitPage(); };
+            pageHost.Resize += (s, e) => { if (pageHost.ClientSize.Width != fitW) { fitW = pageHost.ClientSize.Width; fitOptions(); fitPage(); } };
             var nav = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, BackColor = Theme.Card, Margin = new Padding(0), Dock = DockStyle.Top };
             string[] navNames = { "Zeitstempel", "Kopieren", "Tempo", "Filter", "Sicherheit", "Protokoll" };
             for (int i = 0; i < navNames.Length; i++)
@@ -570,7 +629,7 @@ namespace RobocopyUI
                 var pill = new NavPill(navNames[i]);
                 var page = pages[i];
                 int pageIndex = i;
-                pill.CheckedChanged += (s, e) => { if (((RadioButton)s).Checked) { optPage = pageIndex; foreach (var p in pages) p.Visible = p == page; } };
+                pill.CheckedChanged += (s, e) => { if (((RadioButton)s).Checked) { optPage = pageIndex; foreach (var p in pages) p.Visible = p == page; fitPage(); } };
                 nav.Controls.Add(pill);
                 if (i == 0) pill.Checked = true;
             }
@@ -639,9 +698,18 @@ namespace RobocopyUI
             placeFilter = () =>
             {
                 var host = outFilter.Parent;
-                if (host != null) outFilter.Location = new Point(host.ClientSize.Width - outFilter.Width - Px(14), host == cardOut ? Px(8) : Px(10));
+                if (host == null) return;
+                if (host != cardOut) { outFilter.Location = new Point(host.ClientSize.Width - outFilter.Width - Px(14), Px(10)); return; }
+                // rechts neben dem Titel, links von ⠿ und ✕; reicht der Platz nicht, in eine eigene Zeile unter den Titel
+                int right = cardOut.ClientSize.Width - Px(14) - (cardOut.Editable ? Px(50) : 0);
+                int left = cardOut.TitleRight + Px(40);
+                bool below = right - outFilter.Width < left;
+                int padTop = below ? Px(42) + outFilter.Height + Px(6) : Px(42);
+                if (cardOut.Padding.Top != padTop) cardOut.Padding = new Padding(cardOut.Padding.Left, padTop, cardOut.Padding.Right, cardOut.Padding.Bottom);
+                outFilter.Location = below ? new Point(Px(16), Px(40)) : new Point(right - outFilter.Width, Px(8));
             };
             cardOut.Resize += (s, e) => placeFilter();
+            cardOut.EditableChanged += () => placeFilter();
             outFilter.Resize += (s, e) => placeFilter();
             tip.SetToolTip(outFilter, "Ausgabe filtern – auch mit F9");
 

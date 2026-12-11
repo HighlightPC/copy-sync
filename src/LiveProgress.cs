@@ -14,7 +14,7 @@ namespace RobocopyUI
         public string Title = "", Badge = "", Detail = "";
         public double Percent;                 // 0..100
         public double Rate, AvgRate, Peak;     // Bytes je Sekunde: jetzt (gleitend), Durchschnitt seit Start, Spitze
-        public long Bytes, TotalBytes, Files, TotalFiles;
+        public long Bytes, TotalBytes, Files, TotalFiles;   // Files = -1: unbekannt (/NFL)
         public TimeSpan? Remaining;            // aus dem Durchschnittstempo, wie bisher
         public TimeSpan Elapsed;
         public bool Paused;
