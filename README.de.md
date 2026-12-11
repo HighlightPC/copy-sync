@@ -1,5 +1,7 @@
 # HPC Copy&Sync
 
+[![Aktuelle Version](https://img.shields.io/github/v/release/HighlightPC/copy-sync?label=Version)](../../releases/latest) [![Build und Tests](https://github.com/HighlightPC/copy-sync/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/HighlightPC/copy-sync/actions/workflows/build.yml) [![Lizenz: GPL-3.0](https://img.shields.io/badge/Lizenz-GPL--3.0-blue)](LICENSE) ![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)
+
 **Ordner unter Windows kopieren, verschieben und synchronisieren – mit dem Original-Datum.**
 
 Copy&Sync ist eine leicht bedienbare Oberfläche für `robocopy`, das zuverlässige Kopierwerkzeug von Windows. Dateien *und Ordner* behalten ihr Datum („Erstellt“ und „Geändert“). Das Programm zeigt vorher, was passieren wird, und prüft danach, ob wirklich alles angekommen ist.
@@ -12,6 +14,7 @@ Copy&Sync ist eine leicht bedienbare Oberfläche für `robocopy`, das zuverläss
 
 ## Funktionen
 
+- **Genaue Fortschrittsanzeige** – Prozent, Tempo und Restzeit laufen live mit, auch innerhalb großer Dateien und mit mehreren Threads
 - **Vier klare Modi** – Kopieren, Verschieben, Synchronisieren und Abgleichen (in beide Richtungen), jeweils in einfachen Worten erklärt
 - **Sicher synchronisieren** – Löschbremse (stoppt bei leerer Quelle oder zu vielen Löschungen), Vorschau der Änderungen als Liste, Abgleich mit Übertragen von Löschungen auf Wunsch
 - **Startet von selbst** – Ordner überwachen oder Aufgabe beim Anstecken eines Laufwerks; geöffnete Dateien per Schattenkopie (VSS)
@@ -40,7 +43,7 @@ Die aktuelle Version gibt es auf der [Releases-Seite](../../releases/latest):
 
 **Voraussetzung:** Windows 10 oder Windows 11. `robocopy` und das .NET Framework 4.8 sind dort bereits enthalten.
 
-**Prüfsumme und Virenprüfung (Setup 2.0.1):** SHA-256 `65583c25f62e8e230132a17109bdaf3cc0ab4c173d76af5feb96de601dfadb84` · [Ergebnis bei VirusTotal](https://www.virustotal.com/gui/file/65583c25f62e8e230132a17109bdaf3cc0ab4c173d76af5feb96de601dfadb84). Die Prüfsummen aller Dateien stehen in `SHA256SUMS.txt` beim Release. Die Dateien sind nicht signiert – Windows SmartScreen oder ein Virenscanner fragt deshalb unter Umständen nach.
+**Prüfsumme und Virenprüfung (Setup 2.0.1):** SHA-256 `65583c25f62e8e230132a17109bdaf3cc0ab4c173d76af5feb96de601dfadb84` · [Ergebnis bei VirusTotal](https://www.virustotal.com/gui/file/65583c25f62e8e230132a17109bdaf3cc0ab4c173d76af5feb96de601dfadb84). Die Prüfsummen aller Dateien stehen in `SHA256SUMS.txt` beim Release.
 
 > Die Downloads sind nicht signiert. Windows SmartScreen fragt deshalb beim ersten Start eventuell nach („Weitere Informationen“ › „Trotzdem ausführen“).
 
@@ -96,11 +99,12 @@ Voraussetzungen und Einzelheiten: [docs/BUILD.md](docs/BUILD.md).
 | `src/` | das Programm (C#, Windows Forms, .NET Framework 4.8) |
 | `setup/` | das Setup (enthält das Programm) |
 | `docs/` | Hilfe in Deutsch und Englisch, Bilder, Hinweise für Entwickler |
-| `tools/` | Skripte: Hilfe bauen, Veröffentlichung bauen |
+| `tests/` | automatische Tests (`tools/run_tests.sh`) |
+| `tools/` | Skripte: Hilfe bauen, Tests starten, Veröffentlichung bauen |
 
 ## Stand des Projekts
 
-Version 1.8 ist die erste öffentliche Version. Alle Funktionen wurden vom Herausgeber unter Windows ohne auffällige Fehler geprüft; automatische Tests laufen in einer Linux-Testumgebung (Mono, simuliertes `robocopy`). Wie bei jedem Werkzeug, das Dateien löschen kann: bitte zuerst mit Testdaten ausprobieren. Rückmeldungen sind sehr willkommen.
+Copy&Sync wird aktiv weiterentwickelt – die aktuelle Version steht auf der [Releases-Seite](../../releases/latest), alle Änderungen im [CHANGELOG](CHANGELOG.md). Jede Version prüft der Herausgeber vor der Veröffentlichung unter Windows. Bei jeder Änderung laufen außerdem automatische Tests, vor allem für die Auswertung der robocopy-Ausgabe, die Fortschrittsanzeige und alles, was löscht ([Einzelheiten](docs/BUILD.md#testing)). Wie bei jedem Werkzeug, das Dateien löschen kann: bitte zuerst mit Testdaten ausprobieren. Rückmeldungen sind sehr willkommen.
 
 ## Mitmachen
 

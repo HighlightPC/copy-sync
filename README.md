@@ -1,5 +1,7 @@
 # HPC Copy&Sync
 
+[![Latest release](https://img.shields.io/github/v/release/HighlightPC/copy-sync?label=Release)](../../releases/latest) [![Build and tests](https://github.com/HighlightPC/copy-sync/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/HighlightPC/copy-sync/actions/workflows/build.yml) [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue)](LICENSE) ![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)
+
 **Copy, move and synchronize folders on Windows – and keep the original dates.**
 
 Copy&Sync is a friendly graphical front end for `robocopy`, the reliable copy tool that ships with Windows. It keeps the "Created" and "Modified" dates of files *and folders*, shows beforehand what will happen, and checks afterwards that everything really arrived.
@@ -12,6 +14,7 @@ Copy&Sync is a friendly graphical front end for `robocopy`, the reliable copy to
 
 ## Features
 
+- **Accurate progress** – percent, speed and remaining time update live, also within large files and with multi-threading
 - **Four clear modes** – Copy, Move, Synchronize (mirror) and Two-way sync, each explained in plain words
 - **Safe synchronizing** – delete guard (stops when the source is empty or too much would be deleted), preview of changes as a list, two-way sync with optional propagation of deletions
 - **Starts by itself** – watch a folder, or run a task when a drive is plugged in; open files can be read via a shadow copy (VSS)
@@ -40,7 +43,7 @@ Get the latest version from the [Releases page](../../releases/latest):
 
 **Requirements:** Windows 10 or Windows 11. `robocopy` and the .NET Framework 4.8 are already part of these systems.
 
-**Checksum and virus scan (setup 2.0.1):** SHA-256 `65583c25f62e8e230132a17109bdaf3cc0ab4c173d76af5feb96de601dfadb84` · [result on VirusTotal](https://www.virustotal.com/gui/file/65583c25f62e8e230132a17109bdaf3cc0ab4c173d76af5feb96de601dfadb84). The checksums of all files are in `SHA256SUMS.txt` on the release. The files are not code-signed, so Windows SmartScreen or a virus scanner may ask for confirmation.
+**Checksum and virus scan (setup 2.0.1):** SHA-256 `65583c25f62e8e230132a17109bdaf3cc0ab4c173d76af5feb96de601dfadb84` · [result on VirusTotal](https://www.virustotal.com/gui/file/65583c25f62e8e230132a17109bdaf3cc0ab4c173d76af5feb96de601dfadb84). The checksums of all files are in `SHA256SUMS.txt` on the release.
 
 > The downloads are not code-signed. Windows SmartScreen may therefore ask for confirmation on first start ("More info" › "Run anyway").
 
@@ -96,11 +99,12 @@ Details, requirements and how the help is generated: [docs/BUILD.md](docs/BUILD.
 | `src/` | the program (C#, Windows Forms, .NET Framework 4.8) |
 | `setup/` | the installer (embeds the program) |
 | `docs/` | help in German and English, screenshots, developer notes |
-| `tools/` | scripts: build the help, build a release |
+| `tests/` | automated tests (`tools/run_tests.sh`) |
+| `tools/` | scripts: build the help, run the tests, build a release |
 
 ## Project status
 
-Version 1.8 is the first public release. All functions have been tested by the publisher on Windows without noticeable errors; automated tests run in a Linux test environment (Mono, simulated `robocopy`). As with any tool that can delete files: please try it with test data first. Reports are very welcome.
+Copy&Sync is actively developed – the current version is on the [releases page](../../releases/latest), all changes are in the [CHANGELOG](CHANGELOG.md). The publisher tests every version on Windows before it is released. In addition, automated tests run for every change, above all for reading robocopy's output, the progress display and everything that deletes ([details](docs/BUILD.md#testing)). As with any tool that can delete files: please try it with test data first. Reports are very welcome.
 
 ## Contributing
 
