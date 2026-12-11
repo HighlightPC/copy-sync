@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net48</TargetFramework>
@@ -25,6 +25,14 @@
     <Reference Include="System.Runtime.Serialization" />
     <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.Management" />
+    <Reference Include="System.Security" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Die automatischen Tests (tests/) dürfen auch interne Klassen prüfen -->
+    <InternalsVisibleTo Include="HPC-CopySync.Tests" />
+    <!-- Google-Anmeldung für den E-Mail-Versand: aus Umgebungsvariablen beim Bauen (siehe OAuthApps in MailOAuth.cs) -->
+    <AssemblyMetadata Include="HpcGoogleClientId" Value="$(HPC_GOOGLE_CLIENT_ID)" />
+    <AssemblyMetadata Include="HpcGoogleClientSecret" Value="$(HPC_GOOGLE_CLIENT_SECRET)" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="hpc-logo-white.png" LogicalName="hpc-logo-white.png" />

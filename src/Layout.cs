@@ -14,8 +14,21 @@ namespace RobocopyUI
     // =========================================================================
     internal sealed class TileLayout
     {
-        public const string DefaultOrder = "paths,mode,opt|cmd,run,out";
+        public const string DefaultOrder = "paths,mode,opt|cmd,actions,run,out";
         public const string FillId = "out";
+        /// <summary>Ab 2.1 steht der Fortschritt in der Kopfleiste; die Fortschrittskachel lässt sich zuschalten.</summary>
+        public const string DefaultHidden = "run";
+
+        /// <summary>Bausteine, die sich ausblenden lassen (die Ausgabe bleibt immer).</summary>
+        public static readonly (string id, string name, string desc)[] Hideable =
+        {
+            ("paths", "Quelle und Ziel", "Ordner wählen, tauschen, Laufwerke"),
+            ("mode", "Modus", "Kopieren, Verschieben, Synchronisieren, Abgleichen"),
+            ("opt", "Optionen", "Zeitstempel, Tempo, Filter, Sicherheit"),
+            ("cmd", "Robocopy-Befehl", "Der fertige Befehl zum Kopieren"),
+            ("actions", "Steuerung", "Starten, Testlauf, Vorschau, Pause, Stoppen"),
+            ("run", "Fortschrittskachel", "Tempokurve mit Prognose und sechs Messwerten"),
+        };
 
         private readonly Form form;
         private readonly Dictionary<string, Control> tiles = new Dictionary<string, Control>();
@@ -27,11 +40,20 @@ namespace RobocopyUI
         private Point dragStart;
         private bool dragging, updating;
 
-        public bool Locked;
+        private readonly HashSet<string> hidden = new HashSet<string>();
+        private readonly Dictionary<string, ITileChrome> chrome = new Dictionary<string, ITileChrome>();
+        private bool locked;
+        public bool Locked
+        {
+            get => locked;
+            set { locked = value; foreach (var c in chrome.Values) c.Editable = !value; }
+        }
         public bool Floating { get; private set; }
         public bool MarkerVisible => marker.Visible;
         public event Action Changed;
         public event Action<Point> DetachRequested;
+        /// <summary>Ein Baustein wurde über sein ✕ ausgeblendet.</summary>
+        public event Action<string> HiddenChanged;
 
         public TileLayout(Form form)
         {
@@ -58,10 +80,16 @@ namespace RobocopyUI
         public void Add(string id, Control tile, Control handle, int zone)
         {
             tiles[id] = tile;
+            if (handle is ITileChrome tc && id != FillId)
+            {
+                chrome[id] = tc;
+                tc.Editable = !locked;
+                tc.HideRequested += () => { SetHidden(id, true); HiddenChanged?.Invoke(id); };
+            }
             if (id != FillId) tile.SizeChanged += (s, e) => { for (int i = 0; i < 2; i++) if (cols[i].Contains(id)) UpdateMin(i); };
             handle.MouseDown += (s, e) =>
             {
-                if (Locked || e.Button != MouseButtons.Left || e.Y > zone) return;
+                if (Locked || e.Button != MouseButtons.Left || e.Y > zone || sizeId != null) return;
                 dragId = id; dragStart = Cursor.Position; dragging = false;
             };
             handle.MouseMove += (s, e) =>
@@ -72,7 +100,7 @@ namespace RobocopyUI
                     if (!dragging && Math.Abs(p.X - dragStart.X) + Math.Abs(p.Y - dragStart.Y) > Theme.Px(8)) dragging = true;
                     if (dragging) { handle.Cursor = Cursors.SizeAll; ShowMarker(p, id); }
                 }
-                else handle.Cursor = !Locked && e.Y <= zone ? Cursors.SizeAll : Cursors.Default;
+                else if (sizeId == null) handle.Cursor = !Locked && e.Y <= zone ? Cursors.SizeAll : Cursors.Default;
             };
             handle.MouseLeave += (s, e) => { if (dragId == null) handle.Cursor = Cursors.Default; };
             handle.MouseUp += (s, e) =>
@@ -90,13 +118,128 @@ namespace RobocopyUI
         }
 
         // ---------------------------------------------------------------------
+        //  Größe ziehen: Unterkante = Höhe der Kachel, seitlicher Rand zur Nachbarspalte = Breite der Spalte,
+        //  Ecke = beides. Doppelklick auf die Unterkante stellt die automatische Höhe wieder her.
+        // ---------------------------------------------------------------------
+        private sealed class Sizer { public Control Surface; public Func<int> Get; public Action<int> Set; public Action Reset; }
+        private readonly Dictionary<string, Sizer> sizers = new Dictionary<string, Sizer>();
+        private string sizeId;
+        private bool sizeV, sizeH;
+        private int sizeStartY, sizeStartH;
+        /// <summary>Am seitlichen Rand wird gezogen: Bildschirm-X der Maus.</summary>
+        public event Action<int> SplitDrag;
+        public event Action SplitDragEnd;
+        /// <summary>Die Höhe einer Kachel wurde gezogen oder zurückgesetzt (zum Speichern).</summary>
+        public event Action<string> HeightChanged;
+
+        private int ColumnOf(string id) => cols[0].Contains(id) ? 0 : 1;
+        private static int Edge => Theme.Px(9);
+
+        /// <summary>Welche Kanten liegen unter dem Punkt (in Koordinaten der Kachel)?</summary>
+        public void HitEdges(string id, Point p, out bool bottom, out bool side)
+        {
+            bottom = side = false;
+            if (Locked || !sizers.TryGetValue(id, out var z)) return;
+            var s = z.Surface;
+            bottom = id != FillId && p.Y >= s.Height - Edge;
+            bool inner = ColumnOf(id) == 0 ? p.X >= s.Width - Edge : p.X <= Edge;
+            // oben rechts sitzen ⠿ und ✕, oben wird verschoben: die Seitenkante beginnt darunter
+            side = inner && (p.Y > Theme.Px(44) || bottom);
+        }
+
+        /// <summary>Kachel in der Größe ziehbar machen. get/set: Höhe in Pixeln; reset: wieder automatisch.</summary>
+        public void EnableResize(string id, Control surface, Func<int> get, Action<int> set, Action reset)
+        {
+            sizers[id] = new Sizer { Surface = surface, Get = get, Set = set, Reset = reset };
+            surface.MouseDown += (s, e) =>
+            {
+                if (e.Button != MouseButtons.Left) return;
+                HitEdges(id, e.Location, out bool b, out bool side);
+                if (!b && !side) return;
+                BeginSize(id, b, side, Cursor.Position);
+            };
+            surface.MouseMove += (s, e) =>
+            {
+                if (sizeId == id) { DragSize(Cursor.Position); surface.Cursor = SizeCursor(id, sizeV, sizeH); return; }
+                if (dragId != null) return;
+                HitEdges(id, e.Location, out bool b, out bool side);
+                if (b || side) surface.Cursor = SizeCursor(id, b, side);
+            };
+            surface.MouseUp += (s, e) => { if (sizeId == id) EndSize(); };
+            surface.MouseDoubleClick += (s, e) =>
+            {
+                HitEdges(id, e.Location, out bool b, out _);
+                if (b) ResetHeight(id);
+            };
+        }
+
+        private Cursor SizeCursor(string id, bool b, bool side) =>
+            b && side ? (ColumnOf(id) == 0 ? Cursors.SizeNWSE : Cursors.SizeNESW) : b ? Cursors.SizeNS : Cursors.SizeWE;
+
+        // Die drei Schritte sind öffentlich, damit sie sich ohne Maus prüfen lassen.
+        public void BeginSize(string id, bool vertical, bool horizontal, Point screen)
+        {
+            if (Locked || !sizers.TryGetValue(id, out var z)) return;
+            dragId = null; dragging = false;          // nicht gleichzeitig verschieben
+            sizeId = id; sizeV = vertical && id != FillId; sizeH = horizontal;
+            sizeStartY = screen.Y; sizeStartH = z.Get();
+        }
+
+        public void DragSize(Point screen)
+        {
+            if (sizeId == null) return;
+            if (sizeV) sizers[sizeId].Set(Math.Max(Theme.Px(40), sizeStartH + screen.Y - sizeStartY));
+            if (sizeH) SplitDrag?.Invoke(screen.X);
+        }
+
+        public void EndSize()
+        {
+            if (sizeId == null) return;
+            string id = sizeId; bool v = sizeV, h = sizeH;
+            sizeId = null;
+            if (v) HeightChanged?.Invoke(id);
+            if (h) SplitDragEnd?.Invoke();
+        }
+
+        public void ResetHeight(string id)
+        {
+            if (Locked || !sizers.TryGetValue(id, out var z) || z.Reset == null) return;
+            z.Reset();
+            HeightChanged?.Invoke(id);
+        }
+
+        /// <summary>Alle Kacheln zurück auf ihre automatische Höhe.</summary>
+        public void ResetHeights() { foreach (var z in sizers.Values) z.Reset?.Invoke(); }
+
+        // ---------------------------------------------------------------------
         //  Reihenfolge speichern und laden:  "paths,mode,opt|cmd,run,out"
         // ---------------------------------------------------------------------
         public string Serialize() => string.Join("|", cols.Select(c => string.Join(",", c)));
 
-        public void Load(string order)
+        public void Load(string order, string hiddenIds = null)
         {
             if (!TryParse(order)) TryParse(DefaultOrder);
+            SetHiddenIds(hiddenIds);
+            Apply();
+        }
+
+        public bool IsHidden(string id) => hidden.Contains(id);
+        public string HiddenIds => string.Join(",", Hideable.Select(h => h.id).Where(hidden.Contains));
+
+        private void SetHiddenIds(string ids)
+        {
+            hidden.Clear();
+            foreach (var id in (ids ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()))
+                if (tiles.ContainsKey(id) && id != FillId) hidden.Add(id);
+        }
+
+        /// <summary>Alle ausgeblendeten Bausteine auf einmal setzen (aus den Einstellungen).</summary>
+        public void SetHiddenAll(string ids) { SetHiddenIds(ids); Apply(); }
+
+        public void SetHidden(string id, bool hide)
+        {
+            if (id == FillId || !tiles.ContainsKey(id) || hidden.Contains(id) == hide) return;
+            if (hide) hidden.Add(id); else hidden.Remove(id);
             Apply();
         }
 
@@ -105,6 +248,13 @@ namespace RobocopyUI
             var parts = (order ?? "").Split('|');
             if (parts.Length != 2) return false;
             var lists = parts.Select(p => p.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).ToList()).ToArray();
+            // ältere Anordnungen kennen „actions“ noch nicht: Steuerung vor den Fortschritt setzen
+            if (tiles.ContainsKey("actions") && !lists.Any(l => l.Contains("actions")))
+            {
+                var host = lists.FirstOrDefault(l => l.Contains("run")) ?? lists[1];
+                int at = host.IndexOf("run");
+                host.Insert(at < 0 ? host.Count : at, "actions");
+            }
             var all = lists.SelectMany(x => x).ToList();
             if (all.Count != tiles.Count || all.Distinct().Count() != all.Count || all.Any(id => !tiles.ContainsKey(id))) return false;
             for (int i = 0; i < 2; i++) { cols[i].Clear(); cols[i].AddRange(lists[i]); }
@@ -119,7 +269,7 @@ namespace RobocopyUI
         }
 
         private List<string> Visible(int col, string except = null) =>
-            cols[col].Where(id => id != except && !(Floating && id == FillId)).ToList();
+            cols[col].Where(id => id != except && !hidden.Contains(id) && !(Floating && id == FillId)).ToList();
 
         public void Apply()
         {
@@ -232,6 +382,7 @@ namespace RobocopyUI
         public void Reset()
         {
             TryParse(DefaultOrder);
+            SetHiddenIds(DefaultHidden);
             Apply();
             Changed?.Invoke();
         }
@@ -254,7 +405,7 @@ namespace RobocopyUI
             MinimumSize = new Size(Theme.Px(420), Theme.Px(260));
             Size = new Size(Theme.Px(760), Theme.Px(520));
             ShowInTaskbar = true;
-            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception dx) { Diag.Ignored(dx); }
             Body = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Card, Padding = new Padding(Theme.Px(12), 0, Theme.Px(12), Theme.Px(12)) };
             Bar = new Panel { Dock = DockStyle.Top, Height = Theme.Px(50), BackColor = Theme.Card };
             DockButton = new FlatButton("Andocken", ButtonKind.Secondary, 104, 30) { Location = new Point(Theme.Px(12), Theme.Px(10)) };

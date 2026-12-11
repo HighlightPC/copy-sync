@@ -17,7 +17,7 @@ namespace RobocopyUI
         public static Color Accent = Hex("#e3262f"), AccentHover = Hex("#c81f27");      // roter Puls im Logo
         public static Color Success, Warning, Error, Disabled, DangerSoft;
         public static Color ModeMove, ModeMoveSoft, ModeSync, ModeSyncSoft;     // Bernstein (Verschieben), Violett (Synchronisieren)
-        public static Color ModeTwoWay, ModeTwoWaySoft;                         // Petrol (Abgleichen)
+        public static Color ModeTwoWay, ModeTwoWaySoft;                         // Blau, im Design Ozean Petrol (Abgleichen)
         public static bool PopupsRounded;                                       // Windows 11 rundet die Menüs selbst
         public static bool IsDark;
         public static string Design = "HPC";
@@ -50,7 +50,9 @@ namespace RobocopyUI
             Disabled = Hex(dark ? "#5d6b66" : "#a9b8b2"); DangerSoft = Hex(dark ? "#3a2020" : "#fdf0f0");
             ModeMove = Hex(dark ? "#e79a45" : "#d9822b"); ModeMoveSoft = Hex(dark ? "#35281a" : "#fdf3e6");
             ModeSync = Hex(dark ? "#a48ae8" : "#7a5ac8"); ModeSyncSoft = Hex(dark ? "#2a2440" : "#f2eefb");
-            ModeTwoWay = Hex(dark ? "#3fb8ad" : "#0e8f86"); ModeTwoWaySoft = Hex(dark ? "#17302e" : "#e6f6f4");
+            // Abgleichen: Blau, damit es sich klar vom grünen Kopieren abhebt; im blauen Design „Ozean“ stattdessen Petrol.
+            if (Design == "Ozean") { ModeTwoWay = Hex(dark ? "#3fb8ad" : "#0e8f86"); ModeTwoWaySoft = Hex(dark ? "#17302e" : "#e6f6f4"); }
+            else { ModeTwoWay = Hex(dark ? "#5c9cf0" : "#2563c9"); ModeTwoWaySoft = Hex(dark ? "#1a2a40" : "#e8f0fc"); }
         }
 
         public static Color ConsoleColor(LineKind k)
@@ -73,10 +75,14 @@ namespace RobocopyUI
         public static float Scale = 1f;
         public static int Px(double v) => (int)Math.Round(v * Scale);
 
-        public static Font Regular(float size) => new Font("Segoe UI", size, FontStyle.Regular);
+        /// <summary>Nur für Bildschirmprüfungen ohne Windows: Schriften wie bei höherer Skalierung vergrößern (sonst immer 1).</summary>
+        internal static float FontZoom = 1f;
+
+        public static Font Regular(float size) => new Font("Segoe UI", size * FontZoom, FontStyle.Regular);
 
         public static Font SemiBold(float size)
         {
+            size *= FontZoom;
             try
             {
                 var f = new Font("Segoe UI Semibold", size);
@@ -190,6 +196,22 @@ namespace RobocopyUI
             BackColor = Theme.Dark;
         }
 
+        /// <summary>Rechtes Ende von Logo, Titel und Marken – mit oder ohne Untertitel (für den Fortschritt rechts daneben).</summary>
+        public int ContentRight(bool withSubtitle)
+        {
+            int x = Theme.Px(22);
+            if (logo != null) { int h = Theme.Px(54); x += (int)(logo.Width * (h / (float)logo.Height)) + Theme.Px(22); }
+            x += Theme.Px(20);
+            int right = x + Theme.Measure(title, titleFont).Width;
+            if (!string.IsNullOrEmpty(Badge))
+            {
+                right += Theme.Px(14) + Theme.Measure(Badge, badgeFont).Width + Theme.Px(12);
+                if (!string.IsNullOrEmpty(Badge2)) right += Theme.Px(8) + Theme.Measure(Badge2, badgeFont).Width + Theme.Px(14);
+            }
+            if (withSubtitle) right = Math.Max(right, x + Theme.Px(1) + Theme.Measure(subtitle, subFont).Width);
+            return right;
+        }
+
         /// <summary>Klick auf den Hell/Dunkel-Schalter rechts im Kopf.</summary>
         public event EventHandler ThemeClick;
         private bool hotToggle;
@@ -273,7 +295,11 @@ namespace RobocopyUI
                         TextFormatFlags.NoPrefix | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
                 }
             }
-            TextRenderer.DrawText(g, subtitle, subFont, new Point(x + Theme.Px(1), ty + ts.Height - Theme.Px(2)), Theme.Mint, TextFormatFlags.NoPrefix);
+            // rechts kann der Fortschritt sitzen: Untertitel nur ganz oder gar nicht (nie angeschnitten oder überdeckt)
+            int subRight = Width - Theme.Px(80);
+            foreach (Control c in Controls) if (c.Visible) subRight = Math.Min(subRight, c.Left - Theme.Px(16));
+            if (x + Theme.Px(1) + Theme.Measure(subtitle, subFont).Width <= subRight)
+                TextRenderer.DrawText(g, subtitle, subFont, new Point(x + Theme.Px(1), ty + ts.Height - Theme.Px(2)), Theme.Mint, TextFormatFlags.NoPrefix);
             using (var accent = new SolidBrush(Theme.Accent))
                 g.FillRectangle(accent, 0, Height - Theme.Px(3), Width, Theme.Px(3));
             DrawToggle(g);
@@ -283,13 +309,39 @@ namespace RobocopyUI
     // =========================================================================
     //  Karte (weiß, abgerundet, mit Titel)
     // =========================================================================
-    internal sealed class Card : Panel
+    /// <summary>Kachel mit eigenem ✕ zum Ausblenden (sichtbar, solange die Kacheln nicht fixiert sind).</summary>
+    internal interface ITileChrome
+    {
+        bool Editable { get; set; }
+        event Action HideRequested;
+    }
+
+    internal sealed class Card : Panel, ITileChrome
     {
         private readonly string title;
-        private readonly Font titleFont = Theme.SemiBold(10.5f);
+        private readonly Font titleFont = Theme.SemiBold(10.5f), chromeFont = Theme.Regular(9f);
+        private bool editable, hotClose;
+        private readonly Padding basePad;
 
         /// <summary>Rechtes Ende des Titels – dahinter sitzt der Hilfe-Punkt.</summary>
         public int TitleRight => Theme.Px(25) + (title == null ? 0 : Theme.Measure(title, titleFont).Width);
+
+        /// <summary>Eigenes Dashboard: ⠿ und ✕ zeigen, solange die Kacheln nicht fixiert sind.</summary>
+        public bool Editable
+        {
+            get => editable;
+            set
+            {
+                if (editable == value) return;
+                editable = value;
+                // ohne Titel sitzen die Knöpfe rechts neben dem Inhalt
+                if (title == null) Padding = value ? new Padding(basePad.Left, basePad.Top, basePad.Right + Theme.Px(22), basePad.Bottom) : basePad;
+                Invalidate();
+                EditableChanged?.Invoke();
+            }
+        }
+        public event Action EditableChanged;
+        public event Action HideRequested;
 
         public Card(string title, bool fill = false)
         {
@@ -297,9 +349,29 @@ namespace RobocopyUI
             DoubleBuffered = true; ResizeRedraw = true;
             BackColor = Theme.Surface;
             Dock = DockStyle.Fill;
-            Padding = new Padding(Theme.Px(16), title == null ? Theme.Px(14) : Theme.Px(42), Theme.Px(16), Theme.Px(14));
+            Padding = basePad = new Padding(Theme.Px(16), title == null ? Theme.Px(14) : Theme.Px(42), Theme.Px(16), Theme.Px(14));
             Margin = new Padding(0, 0, 0, Theme.Px(12));
             if (!fill) { AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink; }
+        }
+
+        private Rectangle CloseRect => title == null
+            ? new Rectangle(Width - Theme.Px(30), Theme.Px(8), Theme.Px(22), Theme.Px(22))
+            : new Rectangle(Width - Theme.Px(34), Theme.Px(12), Theme.Px(22), Theme.Px(22));
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            bool hot = editable && CloseRect.Contains(e.Location);
+            if (hot != hotClose) { hotClose = hot; Invalidate(CloseRect); }
+            if (hot) Cursor = Cursors.Hand;
+        }
+
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); if (hotClose) { hotClose = false; Invalidate(CloseRect); } }
+
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            base.OnMouseClick(e);
+            if (editable && e.Button == MouseButtons.Left && CloseRect.Contains(e.Location)) HideRequested?.Invoke();
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -313,6 +385,30 @@ namespace RobocopyUI
                     g.FillRectangle(b, Theme.Px(16), Theme.Px(15), Theme.Px(3), Theme.Px(17));
                 TextRenderer.DrawText(g, title, titleFont, new Point(Theme.Px(25), Theme.Px(13)), Theme.Heading, TextFormatFlags.NoPrefix);
             }
+            if (editable)
+            {
+                DrawChrome(g, CloseRect, hotClose, chromeFont, title == null);
+                // Griff an der Unterkante: hier lässt sich die Kachel höher oder flacher ziehen
+                using var pen = new Pen(Theme.BorderStrong, Theme.Px(1.5));
+                float cx = Width / 2f, by = Height - Theme.Px(6);
+                g.DrawLine(pen, cx - Theme.Px(12), by, cx + Theme.Px(12), by);
+            }
+        }
+
+        /// <summary>⠿ (verschieben) und ✕ (ausblenden) – auch für die Fortschrittskachel.</summary>
+        internal static void DrawChrome(Graphics g, Rectangle close, bool hot, Font font, bool stacked = false)
+        {
+            // ohne Titel: Griff unter dem ✕, damit der Inhalt seine Breite behält
+            var grip = stacked ? new Rectangle(close.X, close.Bottom + Theme.Px(2), close.Width, close.Height)
+                               : new Rectangle(close.X - close.Width - Theme.Px(2), close.Y, close.Width, close.Height);
+            var c = TextFormatFlags.NoPrefix | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine;
+            if (hot) Theme.FillRound(g, Theme.Soft, Color.Empty, close, close.Height / 2f, 0);
+            // Griff: 2 × 3 Punkte
+            using (var b = new SolidBrush(Theme.Muted))
+                for (int i = 0; i < 3; i++)
+                    for (int j = 0; j < 2; j++)
+                        g.FillEllipse(b, grip.X + grip.Width / 2f - Theme.Px(4) + j * Theme.Px(5), grip.Y + grip.Height / 2f - Theme.Px(6) + i * Theme.Px(5), Theme.Px(2.6), Theme.Px(2.6));
+            TextRenderer.DrawText(g, "✕", font, close, hot ? Theme.Error : Theme.Muted, c);
         }
     }
 
@@ -609,17 +705,40 @@ namespace RobocopyUI
             Size = GetPreferredSize(Size.Empty);
         }
 
-        public override Size GetPreferredSize(Size proposedSize)
+        private int maxWidth;
+        /// <summary>Breiteste erlaubte Ausdehnung (0 = unbegrenzt): Titel und Beschreibung brechen dann um, statt abgeschnitten zu werden.</summary>
+        public int MaxWidth
         {
-            var t = TextRenderer.MeasureText(Text, titleFont, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
-            int w = t.Width, h = t.Height;
+            get => maxWidth;
+            set
+            {
+                if (maxWidth == value) return;
+                maxWidth = value;
+                if (AutoSize) Size = GetPreferredSize(Size.Empty);
+                Invalidate();
+            }
+        }
+
+        private const TextFormatFlags Wrap = TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak;
+        /// <summary>Breite für den Text und die Größen von Titel und Beschreibung darin.</summary>
+        private void MeasureParts(out int textW, out Size t, out Size d)
+        {
+            int limit = maxWidth > 0 ? Math.Max(Theme.Px(80), maxWidth - TrackW - Gap - Theme.Px(4)) : int.MaxValue;
+            t = TextRenderer.MeasureText(Text, titleFont, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
+            if (t.Width > limit) t = TextRenderer.MeasureText(Text, titleFont, new Size(limit, 0), Wrap);
+            d = Size.Empty;
             if (!string.IsNullOrEmpty(description))
             {
-                var d = TextRenderer.MeasureText(description, descFont, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
-                w = Math.Max(w, d.Width);
-                h += d.Height;
+                d = TextRenderer.MeasureText(description, descFont, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
+                if (d.Width > limit) d = TextRenderer.MeasureText(description, descFont, new Size(limit, 0), Wrap);
             }
-            return new Size(TrackW + Gap + w + Theme.Px(4), Math.Max(TrackH, h) + Theme.Px(4));
+            textW = Math.Min(limit, Math.Max(t.Width, d.Width));
+        }
+
+        public override Size GetPreferredSize(Size proposedSize)
+        {
+            MeasureParts(out int w, out var t, out var d);
+            return new Size(TrackW + Gap + w + Theme.Px(4), Math.Max(TrackH, t.Height + d.Height) + Theme.Px(4));
         }
 
         protected override void OnTextChanged(EventArgs e) { base.OnTextChanged(e); if (AutoSize) Size = GetPreferredSize(Size.Empty); }
@@ -632,8 +751,9 @@ namespace RobocopyUI
             var g = e.Graphics;
             g.Clear(Theme.ParentBack(this));
             Theme.Smooth(g);
-            var t = TextRenderer.MeasureText(Text, titleFont, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
-            int trackY = string.IsNullOrEmpty(description) ? (Height - TrackH) / 2 : Theme.Px(2) + Math.Max(0, (t.Height - TrackH) / 2) + Theme.Px(1);
+            MeasureParts(out int textW, out var t, out var dsz);
+            int lineH = TextRenderer.MeasureText("Ag", titleFont, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine).Height;
+            int trackY = string.IsNullOrEmpty(description) && t.Height <= lineH ? (Height - TrackH) / 2 : Theme.Px(2) + Math.Max(0, (lineH - TrackH) / 2) + Theme.Px(1);
             var tr = new RectangleF(1, trackY, TrackW - 2, TrackH);
             Color track = !Enabled ? Theme.Border : Checked ? (hover ? Theme.PrimaryHover : Theme.Primary) : (hover ? Theme.Muted : Theme.BorderStrong);
             Theme.FillRound(g, track, Color.Empty, tr, TrackH / 2f, 0);
@@ -647,9 +767,9 @@ namespace RobocopyUI
                 g.DrawPath(pen, path);
             }
             int x = TrackW + Gap;
-            TextRenderer.DrawText(g, Text, titleFont, new Point(x, Theme.Px(2)), Enabled ? Theme.Heading : Theme.Disabled, TextFormatFlags.NoPrefix);
+            TextRenderer.DrawText(g, Text, titleFont, new Rectangle(x, Theme.Px(2), textW + Theme.Px(4), t.Height), Enabled ? Theme.Heading : Theme.Disabled, Wrap);
             if (!string.IsNullOrEmpty(description))
-                TextRenderer.DrawText(g, description, descFont, new Point(x, Theme.Px(2) + t.Height), Enabled ? Theme.Muted : Theme.Disabled, TextFormatFlags.NoPrefix);
+                TextRenderer.DrawText(g, description, descFont, new Rectangle(x, Theme.Px(2) + t.Height, textW + Theme.Px(4), dsz.Height), Enabled ? Theme.Muted : Theme.Disabled, Wrap);
         }
     }
 
@@ -658,21 +778,22 @@ namespace RobocopyUI
     // =========================================================================
     internal sealed class ModeTile : RadioButton
     {
-        private readonly string description;
         private readonly int tone;
-        private readonly Font titleFont = Theme.SemiBold(10f), descFont = Theme.Regular(8.5f);
+        private readonly Font titleFont = Theme.SemiBold(10f);
         private bool hover;
+        /// <summary>Erklärung des Modus – erscheint als Hinweis beim Überfahren mit der Maus.</summary>
+        public string Description { get; }
 
-        /// <summary>tone: 0 = Grundfarbe (Kopieren), 1 = Bernstein (Verschieben), 2 = Violett (Synchronisieren), 3 = Petrol (Abgleichen).</summary>
+        /// <summary>tone: 0 = Grundfarbe (Kopieren), 1 = Bernstein (Verschieben), 2 = Violett (Synchronisieren), 3 = Blau/Petrol (Abgleichen).</summary>
         public ModeTile(string title, string description, int tone = 0)
         {
-            Text = L.T(title); this.description = L.T(description); this.tone = tone;
+            Text = L.T(title); Description = L.T(description); this.tone = tone;
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             UseMnemonic = false;
             AutoSize = false;
             Cursor = Cursors.Hand;
             Dock = DockStyle.Fill;
-            Height = Theme.Px(92);
+            Height = Theme.Px(46);
             Margin = new Padding(Theme.Px(3));
         }
 
@@ -681,35 +802,10 @@ namespace RobocopyUI
         protected override void OnCheckedChanged(EventArgs e) { Invalidate(); base.OnCheckedChanged(e); }
         protected override void OnEnabledChanged(EventArgs e) { Invalidate(); base.OnEnabledChanged(e); }
 
-        private int TextLeft => Theme.Px(14) + Theme.Px(16) + Theme.Px(10);
+        private int TextLeft => Theme.Px(12) + Theme.Px(22) + Theme.Px(9);
 
-        /// <summary>Höhe, bei der die Beschreibung in dieser Breite vollständig lesbar ist.</summary>
-        public int NeededHeight(int width)
-        {
-            int w = Math.Max(Theme.Px(60), width - TextLeft - Theme.Px(12));
-            var s = TextRenderer.MeasureText(description, descFont, new Size(w, 0), TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak);
-            return Math.Max(Theme.Px(78), Theme.Px(36) + s.Height + Theme.Px(14));
-        }
-
-        /// <summary>Hält nebeneinanderliegende Kacheln gleich hoch – so hoch, wie der längste Text braucht (auch nach Größenänderung).</summary>
-        public static void Fit(params ModeTile[] tiles)
-        {
-            bool busy = false;
-            void Apply()
-            {
-                if (busy) return;
-                busy = true;
-                try
-                {
-                    int h = 0;
-                    foreach (var t in tiles) h = Math.Max(h, t.NeededHeight(t.Width));
-                    foreach (var t in tiles) if (t.Height != h) t.Height = h;
-                }
-                finally { busy = false; }
-            }
-            foreach (var t in tiles) { t.SizeChanged += (s, e) => Apply(); t.HandleCreated += (s, e) => Apply(); }
-            Apply();
-        }
+        /// <summary>Breite, ab der der Titel vollständig lesbar ist.</summary>
+        public int TitleWidth => TextLeft + TextRenderer.MeasureText(Text, titleFont, Size.Empty, TextFormatFlags.NoPrefix).Width + Theme.Px(10);
 
         protected override void OnPaint(PaintEventArgs e)
         {
@@ -723,21 +819,60 @@ namespace RobocopyUI
             float bw = Checked ? 2f : 1f;
             Theme.FillRound(g, bg, border, new RectangleF(bw / 2 + 0.5f, bw / 2 + 0.5f, Width - bw - 1.5f, Height - bw - 1.5f), Theme.Px(9), bw);
 
-            int cx = Theme.Px(14), cy = Theme.Px(15), d = Theme.Px(16);
-            using (var pen = new Pen(Checked || (hover && Enabled) ? sel : Theme.BorderStrong, 1.6f)) g.DrawEllipse(pen, cx, cy, d, d);
-            if (Checked) using (var b = new SolidBrush(sel)) g.FillEllipse(b, cx + Theme.Px(4), cy + Theme.Px(4), d - Theme.Px(8), d - Theme.Px(8));
+            float s = Theme.Px(22);
+            var box = new RectangleF(Theme.Px(12), (Height - s) / 2f, s, s);
+            Color ic = !Enabled ? Theme.Disabled : Checked || hover ? sel : Theme.Muted;
+            DrawIcon(g, box, ic, bg);
 
-            int x = cx + d + Theme.Px(10);
             var fg = Enabled ? Theme.Heading : Theme.Disabled;
-            TextRenderer.DrawText(g, Text, titleFont, new Point(x, Theme.Px(12)), fg, TextFormatFlags.NoPrefix);
-            var descRect = new Rectangle(x, Theme.Px(36), Width - x - Theme.Px(12), Height - Theme.Px(40));
-            TextRenderer.DrawText(g, description, descFont, descRect, Enabled ? Theme.Muted : Theme.Disabled,
-                TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
+            TextRenderer.DrawText(g, Text, titleFont, new Rectangle(TextLeft, 0, Math.Max(0, Width - TextLeft - Theme.Px(6)), Height), fg,
+                TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             if (Focused && ShowFocusCues)
             {
                 using var path = Theme.RoundRect(new RectangleF(Theme.Px(4), Theme.Px(4), Width - Theme.Px(9), Height - Theme.Px(9)), Theme.Px(7));
                 using var pen = new Pen(sel, 1f) { DashStyle = DashStyle.Dot };
                 g.DrawPath(pen, path);
+            }
+        }
+
+        /// <summary>Symbol je Modus: zwei Blätter (Kopieren), Blatt mit Pfeil (Verschieben), Kreispfeile (Synchronisieren), Doppelpfeil (Abgleichen).</summary>
+        private void DrawIcon(Graphics g, RectangleF r, Color c, Color back)
+        {
+            float u = r.Width / 22f;
+            using var pen = new Pen(c, Math.Max(1.4f, 1.7f * u)) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+            using var fill = new SolidBrush(back);
+            PointF P(float x, float y) => new PointF(r.X + x * u, r.Y + y * u);
+            void Sheet(float x, float y, float w, float h)
+            {
+                using var path = Theme.RoundRect(new RectangleF(r.X + x * u, r.Y + y * u, w * u, h * u), 2.2f * u);
+                g.FillPath(fill, path); g.DrawPath(pen, path);
+            }
+            void Head(PointF tip, float dx, float dy)   // Pfeilspitze in Richtung (dx, dy)
+            {
+                float a = 3.6f * u;
+                g.DrawLines(pen, new[] { new PointF(tip.X - dx * a - dy * a, tip.Y - dy * a + dx * a), tip, new PointF(tip.X - dx * a + dy * a, tip.Y - dy * a - dx * a) });
+            }
+            switch (tone)
+            {
+                case 0:   // Kopieren: zwei Blätter hintereinander
+                    Sheet(3, 2, 11, 13);
+                    Sheet(8, 7, 11, 13);
+                    break;
+                case 1:   // Verschieben: Blatt, Pfeil nach rechts hinaus
+                    Sheet(2, 4, 10, 14);
+                    g.DrawLine(pen, P(9, 11), P(20, 11));
+                    Head(P(20, 11), 1, 0);
+                    break;
+                case 2:   // Synchronisieren: zwei Kreispfeile
+                    g.DrawArc(pen, r.X + 3 * u, r.Y + 3 * u, 16 * u, 16 * u, 200, 130);
+                    g.DrawArc(pen, r.X + 3 * u, r.Y + 3 * u, 16 * u, 16 * u, 20, 130);
+                    Head(P(18.5f, 8.2f), 0.35f, 0.94f);
+                    Head(P(3.5f, 13.8f), -0.35f, -0.94f);
+                    break;
+                default:  // Abgleichen: Pfeil hin, Pfeil zurück
+                    g.DrawLine(pen, P(3, 7.5f), P(19, 7.5f)); Head(P(19, 7.5f), 1, 0);
+                    g.DrawLine(pen, P(19, 14.5f), P(3, 14.5f)); Head(P(3, 14.5f), -1, 0);
+                    break;
             }
         }
     }
@@ -1080,9 +1215,20 @@ namespace RobocopyUI
             Invalidate();
         }
 
+        private int maxWidth;
+        /// <summary>Breiteste erlaubte Ausdehnung (0 = unbegrenzt): die Segmente rücken dann enger zusammen, statt rechts abgeschnitten zu werden.</summary>
+        public int MaxWidth { get => maxWidth; set { if (maxWidth == value) return; maxWidth = value; Relayout(); Invalidate(); } }
+
         private void Relayout()
         {
-            int pad = Theme.Px(14), x = Theme.Px(3), h = Theme.Px(fontSizeHeight());
+            int pad = Theme.Px(14);
+            while (!Place(pad) && pad > Theme.Px(5)) pad -= Theme.Px(1) > 0 ? Theme.Px(1) : 1;
+        }
+
+        /// <summary>Segmente mit diesem Innenabstand anordnen; false, wenn es breiter als erlaubt wird.</summary>
+        private bool Place(int pad)
+        {
+            int x = Theme.Px(3), h = Theme.Px(fontSizeHeight());
             rects = new Rectangle[items.Length];
             for (int i = 0; i < items.Length; i++)
             {
@@ -1094,6 +1240,7 @@ namespace RobocopyUI
                 x += w;
             }
             Size = new Size(x + Theme.Px(3), h);
+            return maxWidth <= 0 || Width <= maxWidth;
         }
 
         private int fontSizeHeight() => font.Size >= 9.5f ? 34 : 30;

@@ -60,7 +60,7 @@ Behind the scenes the Windows tool **robocopy** does the work. It is part of Win
 <a id="fenster"></a>
 ## The window at a glance
 
-The window consists of six tiles:
+The window consists of tiles, the **building blocks**:
 
 | Tile | What for? |
 | --- | --- |
@@ -68,12 +68,13 @@ The window consists of six tiles:
 | **Mode** | Copy, Move or Synchronize |
 | **Options** | Fine tuning in six sections |
 | **Robocopy command** | The command the program runs |
-| **Start and status** | Buttons to start, below them progress and result |
+| **Controls** | Start, test run, preview, pause, stop |
+| **Progress tile** | Speed curve with forecast and six readings (hidden at first) |
 | **Output** | Line by line, what is happening right now |
 
-At the very top you find the menu (File, Run, Tools, View, Help). The moon symbol at the top right switches on dark mode. At the very bottom, the status line shows the latest message.
+At the very top you find the menu (File, Run, Tools, View, Help). During a run the **progress bar in the dark header** shows percent, a small speed curve, speed, time left and amount of data, plus pause and stop. The moon symbol at the top right switches on dark mode. At the very bottom, the status line shows the latest message.
 
-You can move the tiles with the mouse by their title line. Under **View** you can lock the arrangement or reset it.
+**Your own dashboard:** drag any tile by its title line (⠿) to another place or into the other column, and hide it with **✕**. Every tile can be resized too: drag the bottom edge to make it taller or flatter, the edge towards the neighbouring column (or the gap in between) to make it wider or narrower, the corner for both. A double-click on the bottom edge restores the automatic height. Bring hidden blocks back under **View › Building blocks** or with **Customize view** (right in the menu bar), where you can also switch off the progress bar in the header. **View › Lock tiles** protects the layout, **Reset layout** restores the original.
 
 <a id="pfade"></a>
 ## Source and destination
@@ -100,6 +101,8 @@ A network drive is entered like this: with a drive letter (`Z:\Backup`) or as a 
 
 ![The three modes](../img/en/modus.png)
 
+Every mode has its icon. What it does appears as a hint when the mouse rests on the tile.
+
 | Mode | What happens? | In the source | In the destination |
 | --- | --- | --- | --- |
 | **Copy** | New and changed files go to the destination. | everything stays | nothing is deleted |
@@ -107,7 +110,7 @@ A network drive is entered like this: with a drive letter (`Z:\Backup`) or as a 
 | **Synchronize** | The destination becomes an exact image of the source. | everything stays | extra items are **deleted** |
 | **Two-way sync** | Both folders are brought to the same state – in both directions. The newer file wins. | new items from the destination are added | new items from the source are added |
 
-Move is marked in orange, Synchronize in violet, Two-way sync in teal – so you can see at a glance which mode is active.
+Move is marked in orange, Synchronize in violet, Two-way sync in blue (teal in the blue "Ocean" design) – so you can see at a glance which mode is active.
 
 > [!WARNING]
 > **Move** and **Synchronize** delete files. That is why the program asks before starting. Do a test run first (F6).
@@ -246,7 +249,7 @@ Separate several entries with a semicolon (`;`). The asterisk `*` stands for any
 
 - **Log file** – additionally writes the whole output to a text file.
 - **Report** – automatically creates a report as PDF or HTML after every run (see [Report](#bericht)).
-- **Summary only** – no list of the individual files. Useful with very many files. Verification is then not possible.
+- **Summary only** – no list of the individual files. Useful with very many files. Verification is then not possible. Progress, speed and time left appear as usual; only the counter "x of y files" is missing, because robocopy does not report the individual files.
 - **Additional parameters** – for robocopy experts. The text is passed to robocopy unchanged.
 
 <a id="befehl"></a>
@@ -274,7 +277,9 @@ After a test run you see how many files would be copied:
 
 ![Result of a test run](../img/en/testlauf.png)
 
-During the run the tile shows progress, speed and remaining time.
+During the run the tile shows a **speed curve**: horizontally the progress, vertically the speed. The curve only grows as far as data has really been copied – dips show where it was slow. A ball at the tip shows the current speed and the time left, the dashed line the **forecast** at the average speed with the expected time of day. Above it you see the percentage in large type and six readings: speed, time left, data, peak, files and elapsed time. The colour follows the task: Copy green, Move orange, Synchronize violet, Two-way sync blue; when paused it turns amber.
+
+**When minimized**, the program icon in the taskbar shows the progress as a **percent tile** with a small equalizer that moves with the speed. If the transfer stalls, the equalizer stands still. The usual Windows progress bar also runs on the taskbar button. Both can be adjusted under **Tools › Settings**.
 
 <a id="ergebnis"></a>
 ## Understanding the result
@@ -308,6 +313,8 @@ The output shows line by line what is happening. At the top right you choose the
 - **Overview** – only the essentials.
 - **All** – every single line, including every file.
 - **Errors & warnings only** – problems only (also with **F9**).
+
+**Clear** (to the left of the filter, also by right-clicking the output) only empties the display. Log files and reports are kept.
 
 The colors help with reading:
 
@@ -373,7 +380,7 @@ The other tabs are optional:
 - **Conditions** – e.g. catch up on missed runs, not on battery, wait for the network drive.
 - **Execution** – e.g. also run when nobody is logged on, or with highest privileges. A task with highest privileges is sealed: if its profile is changed later, it no longer starts until you save the task again under **Scheduled tasks › Edit**. This protects against another program secretly redirecting the task.
 - **Before and after the run** – your own commands, shut down afterwards.
-- **Notifications** – a message when something went wrong.
+- **Notifications** – a message when something went wrong, an entry in the event log and a **report by e-mail** (see below).
 
 **Run › Scheduled tasks** (Ctrl+G) shows all tasks with the next run and the last result:
 
@@ -383,6 +390,20 @@ Here you can edit tasks, start them right away, pause, duplicate and delete them
 
 > [!NOTE]
 > **When a drive is plugged in** reacts to NTFS drives. If the drive from source or destination is not among them, nothing happens. For sticks with exFAT or FAT use **Run › Watch folder**.
+
+**Report by e-mail** – proof that the backup ran, e.g. for management or a customer:
+
+1. Set up outgoing mail once: **Tools › Settings › Report and e-mail › Set up e-mail …** and choose the **provider** at the top:
+   - **Microsoft 365** (also Outlook.com, Hotmail) or **Gmail** (also Google Workspace): **Sign in …** opens the provider's sign-in page in the browser – with multi-factor authentication as usual. There you allow sending e-mail. Copy&Sync never sees your password and may only send, not read. Mail is sent from the signed-in account. The permission is stored encrypted in the data folder and only works for your Windows account. No app password is needed; Microsoft is phasing out password sign-in over SMTP for Microsoft 365 from the end of 2026.
+   - **SMTP server** for all other providers: enter SMTP server, port 587, user, password and sender. The password is kept by the Windows Credential Manager. Port 465 is not supported.
+
+   Then send a **test message**. It looks like the later reports: a coloured header with the result, the details below as an overview.
+2. In the task under **Notifications › E-mail**, choose **On error** or **Always** and enter the **recipients** (separate several with `;`).
+
+The subject names the task, the result and the computer; the text lists source, destination, copied files, errors and verification for each job. The report is attached as an HTML file – or as a PDF if the profile saves a PDF report. If sending fails, the reason is in the task's log and in the diagnostic log.
+
+> [!NOTE]
+> If the task runs under a different Windows account than the one you set up e-mail with, sign in again under that account (or store the password there). With Microsoft 365, an administrator may have to approve the app once for the organisation. If you want to use your own app registration, see [EMAIL-OAUTH.md](https://github.com/HighlightPC/copy-sync/blob/main/docs/EMAIL-OAUTH.md).
 
 > [!TIP]
 > The tasks live in the Windows Task Scheduler. The program does not have to be open for them. For network drives, prefer the network path (`\\NAS\Backup`) over a drive letter (`Z:`).
@@ -407,11 +428,17 @@ Under **Tools › Login profiles for network drives** you create one profile per
 
 > Windows allows only one login per server at a time. Two profiles with different users for the same server cannot be connected at the same time – the program then offers to disconnect the other connection.
 
+If connecting fails, the program checks whether the server can be reached via SMB (port 445) and names the cause: SMB not enabled at the provider (Hetzner Storage Box: enable "Samba support"), port 445 blocked by the internet connection or a firewall, a wrong share name, or a drive letter that is already in use.
+
+**WebDAV drives and large files**
+
+On WebDAV drives (`\\server@SSL\DavWWWRoot`) Windows limits the file size: 50 MB by default, 4 GB at most. Larger files fail with **error 223**, also after every retry. The program checks this before copying, tells you how many files are too large and asks. For backups with large files, connect the share via SMB (`\\Server\Share`) instead.
+
 **Access denied?**
 
 Some folders may only be read by an administrator. **File › Restart as administrator** starts the program with more rights – your settings are kept. After that you can switch on **Backup mode** under **Options › Copy**.
 
-To **always** start the program with administrator rights, switch on **Tools › Settings › Always start as administrator** (or choose it at the end of the setup). Windows then asks for confirmation at every start. Scheduled tasks and command-line runs are not affected. While the program runs as administrator, **Administrator** is shown in the title bar, in the header next to the version number and in the status bar.
+To **always** start the program with administrator rights, switch on **Tools › Settings › General › Always start as administrator** (or choose it at the end of the setup). Windows then asks for confirmation at every start. Scheduled tasks and command-line runs are not affected. While the program runs as administrator, **Administrator** is shown in the title bar, in the header next to the version number and in the status bar.
 
 **Checking timestamps**
 
@@ -432,25 +459,47 @@ If the destination is inside OneDrive (or another synchronized folder), there ar
 <a id="einstellungen"></a>
 ## Settings, language and appearance
 
-**Tools › Settings** (Ctrl+,):
+**Tools › Settings** (Ctrl+,). Choose the section on the left; its settings are on the right. Drag the edge to make the window larger or smaller; a page that does not fit scrolls.
 
 ![The settings](../img/en/einstellungen.png)
 
+**General**
+
 - **Language** – German or English. On its very first start the program uses the language chosen in the setup, otherwise the language of Windows. More languages can be added as a language pack (see below).
+- **Language packs** – your own translations, see below.
+- **Ask for confirmation before Move and Synchronize** – the safety question before starting.
+- **Always start as administrator** – see below.
+- **Check for new versions** – once a week the program asks GitHub whether there is a new version and then offers to open the download page. Nothing is downloaded or installed, and no settings, paths or identifiers are sent – as with any web page, GitHub only sees the IP address. Check by hand at any time with **Help › Check for a new version**.
+
+**Appearance**
+
 - **Theme** – HPC Green, Ocean (blue) or Graphite (gray).
 - **Dark mode** – a dark window, pleasant in the evening. Also with **Ctrl+D** or the symbol at the top right.
 
 ![Dark mode](../img/en/dunkel.png)
 
-- **Lock tiles** – the tiles can then no longer be moved by accident.
 - **Slim scroll bars** – modern, narrow scroll bars. When switched off, the program uses the Windows scroll bars.
 - **Show help dots** – the small “?” marks on the tiles.
-- **Ask for confirmation before Move and Synchronize** – the safety question before starting.
-- **Wrap long lines** – for the output.
+
+**Dashboard**
+
+- **Building blocks** – switch each tile on or off, plus **Progress in the header**. The switches take effect in the main window at once; **Cancel** restores the previous state. Both progress displays may be off.
+- **Size of the tiles** – directly in the main window: drag the **bottom edge** (small line in the middle) to make a tile taller or flatter, the **edge towards the neighbouring column** to make it wider or narrower, the **corner** for both. A double-click on the bottom edge restores the automatic height. The output always fills the rest of its column.
+- **Lock tiles** – nothing can be moved or hidden by accident any more. **Reset layout** restores the original.
+- **View at program start** and **Wrap long lines** – for the output.
+
+**Window and icon**
+
+- **Show progress as icon** – when minimized, the program icon becomes a percent tile. Plus **Colour by task type** and **Motion shows the speed** (off: a calm tile without equalizer).
+- **When minimizing** – to the taskbar or to the notification area next to the clock. A click on the icon in the notification area brings the window back, a right-click offers **Open** and **Exit**.
+- **When closing (X)** – exit the program, go to the notification area or ask every time. While an operation is running, the program always asks before exiting.
+**Network and cloud** – connect network drives at start and re-check the folder date in OneDrive (see above).
+
+**Report and e-mail** – how many files the report lists at most, and **Set up e-mail …** for the report after scheduled tasks. Above it you see whether and how sending is set up.
 
 **Your own language packs**
 
-Under **Language packs**, **Export template** exports a file with all texts. Copy the file, rename it to `xx.lang.json` (`xx` = language code, e.g. `fr`) and enter the translations. The next time you open the settings, the language appears in the list.
+Under **General › Language packs**, **Export template** exports a file with all texts. Copy the file, rename it to `xx.lang.json` (`xx` = language code, e.g. `fr`) and enter the translations. The next time you open the settings, the language appears in the list.
 
 <a id="hilfepunkte"></a>
 ## Help dots
@@ -559,6 +608,9 @@ In the folder `%APPDATA%\HPC CopySync`. For the portable version in the `Daten` 
 
 **Where do I find the logs?**
 **Tools › Open logs**.
+
+**Something does not work, but no error message appears.**
+Errors that the program catches and skips are written to the **diagnostic log**: **Help › Open diagnostic log**. The file `Diagnose.log` is in the `Protokolle` folder next to the settings and stays on your computer – nothing is sent anywhere. Attach the file when you report a problem to us. It can contain folder and file names; remove anything you do not want to share first.
 
 **Does the program cost anything?**
 No. Copy&Sync is open source (GPL-3.0 license) and free of charge – also for use in a company.

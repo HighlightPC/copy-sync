@@ -34,7 +34,7 @@ namespace RobocopyUI
                     known = await Task.Run(() => NetShare.RememberedDrives());
                     missing = await Task.Run(() => NetShare.MissingDrives());
                 }
-                catch { return; }
+                catch (Exception dx) { Diag.Ignored(dx); return; }
                 if (only != null) missing = missing.Where(m => only.Contains(m.Letter)).ToList();
                 if (missing.Count == 0)
                 {
@@ -235,7 +235,7 @@ namespace RobocopyUI
                 var r = dlg.ShowDialog(this);
                 q.Profiles = dlg.Profiles.ToList();
                 q.StopOnError = dlg.StopOnError;
-                try { q.Save(QueuePath); } catch { }
+                try { q.Save(QueuePath); } catch (Exception dx) { Diag.Ignored(dx); }
                 if (r != DialogResult.OK) return;
                 action = dlg.Action;
             }
@@ -284,7 +284,7 @@ namespace RobocopyUI
             if (!cli.Start && !rebuilt) _ = ConnectAutoProfiles();
             if (!cli.Any && prefs.OutputFloating) DetachOutput(null);
             if (rebuilt) return;
-            if (!cli.Any) { CheckTasksOnStart(); return; }
+            if (!cli.Any) { CheckTasksOnStart(); _ = CheckForUpdate(false); return; }
 
             FlushOutput();
             int from = outDropped + outLines.Count;
@@ -301,7 +301,7 @@ namespace RobocopyUI
                     else if (cli.Restart)
                     {
                         ApplySettings(jobs[0].Settings);
-                        try { File.Delete(jobs[0].File); } catch { }
+                        try { File.Delete(jobs[0].File); } catch (Exception dx) { Diag.Ignored(dx); }
                         SetStatus("Als Administrator neu gestartet – Einstellungen übernommen. Starten (F5) oder Testlauf (F6).", Theme.Success);
                         Log(">>> Als Administrator neu gestartet. Bereits kopierte Dateien überspringt robocopy beim nächsten Lauf.");
                     }
@@ -312,7 +312,7 @@ namespace RobocopyUI
                     var q = QueueFile.Load(QueuePath);
                     q.Profiles = cli.Profiles.ToList();
                     q.StopOnError = cli.StopOnError;
-                    try { q.Save(QueuePath); } catch { }
+                    try { q.Save(QueuePath); } catch (Exception dx) { Diag.Ignored(dx); }
                     ShowQueue();
                 }
                 if (jobs.Count == 0) ApplyCliPaths();
@@ -333,7 +333,7 @@ namespace RobocopyUI
             {
                 // Aufgabe mit höchsten Rechten: Profil und Optionen müssen noch so sein wie beim Planen
                 string now = null;
-                try { now = TaskOptions.SealOnDisk(TaskProfileDir, cli.TaskName, cli.Profiles); } catch { }
+                try { now = TaskOptions.SealOnDisk(TaskProfileDir, cli.TaskName, cli.Profiles); } catch (Exception dx) { Diag.Ignored(dx); }
                 if (!string.Equals(now, cli.Seal, StringComparison.OrdinalIgnoreCase))
                 {
                     string why = "Sicherheitsprüfung: Das Profil oder die Optionen dieser Aufgabe wurden nach dem Planen verändert. Die Aufgabe läuft mit höchsten Rechten und startet deshalb nicht. Bitte unter Ausführen › Geplante Aufgaben › Bearbeiten prüfen und neu speichern.";
@@ -398,7 +398,7 @@ namespace RobocopyUI
                 string root = Path.GetPathRoot(p);
                 return !string.IsNullOrEmpty(root) && Directory.Exists(root);
             }
-            catch { return false; }
+            catch (Exception dx) { Diag.Ignored(dx); return false; }
         }
 
         /// <summary>
@@ -417,7 +417,7 @@ namespace RobocopyUI
                     path = Path.Combine(dir, $"{started:yyyy-MM-dd_HH-mm-ss}_{SafeFileName(name)}.log");
                     if (taskName == null)
                         foreach (var old in new DirectoryInfo(LogDir).GetFiles("*.log").Where(f => f.LastWriteTime < DateTime.Now.AddDays(-90)))
-                            try { old.Delete(); } catch { }
+                            try { old.Delete(); } catch (Exception dx) { Diag.Ignored(dx); }
                 }
                 else Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
                 var sb = new StringBuilder();
@@ -437,6 +437,85 @@ namespace RobocopyUI
         private void OpenLogFolder()
         {
             try { Directory.CreateDirectory(LogDir); Process.Start(Robo.WinExe("explorer.exe"), Robo.Quote(LogDir)); }
+            catch (Exception ex) { Msg("Der Ordner konnte nicht geöffnet werden:\n" + ex.Message, MessageBoxIcon.Warning); }
+        }
+
+        // =====================================================================
+        //  Hinweis auf neue Versionen (Einstellungen › Start, Hilfe › Nach neuer Version suchen)
+        // =====================================================================
+        private bool updateRunning;
+
+        /// <summary>
+        /// manual = über das Menü: Ergebnis immer zeigen, auch „aktuell“ und Fehler.
+        /// Automatisch (beim Start, höchstens einmal pro Woche): nur melden, wenn es eine neue Version gibt –
+        /// und für jede Version nur einmal fragen; Fehler landen still im Diagnoseprotokoll.
+        /// </summary>
+        private async Task CheckForUpdate(bool manual)
+        {
+            if (updateRunning) return;
+            if (!manual && (!prefs.UpdateCheck || !UpdateCheck.Due(prefs.UpdateLastCheck, DateTime.UtcNow))) return;
+            updateRunning = true;
+            try
+            {
+                if (manual) SetStatus("Suche nach einer neuen Version …");
+                ReleaseInfo r = null;
+                string error = null;
+                try { r = await UpdateCheck.FetchAsync(AppVer); }
+                catch (Exception ex) { error = ex.Message; Diag.Ignored(ex, "Update-Prüfung"); }
+                if (error == null)
+                {
+                    prefs.UpdateLastCheck = DateTime.UtcNow.Ticks;
+                    try { prefs.Save(); } catch (Exception dx) { Diag.Ignored(dx); }
+                }
+                if (IsDisposed) return;
+                if (error != null || r == null)
+                {
+                    if (manual)
+                    {
+                        SetStatus("Suche nach einer neuen Version nicht möglich.", Theme.Warning);
+                        Msg("Die Suche nach einer neuen Version war nicht möglich." + (error != null ? "\n\n" + error : "") +
+                            "\n\nDie aktuelle Version gibt es auch auf www.highlight-pc.de/copy-sync.", MessageBoxIcon.Warning);
+                    }
+                    return;
+                }
+                if (!UpdateCheck.IsNewer(r.Version, AppVer))
+                {
+                    if (manual)
+                    {
+                        SetStatus($"Sie verwenden die aktuelle Version ({AppVer}).", Theme.Success);
+                        Msg($"Sie verwenden die aktuelle Version ({AppVer}).", MessageBoxIcon.Information);
+                    }
+                    return;
+                }
+                Log($">>> Neue Version {r.Version} verfügbar (installiert: {AppVer}) – Hilfe › Nach neuer Version suchen.");
+                SetStatus($"Neue Version {r.Version} verfügbar – Hilfe › Nach neuer Version suchen.", Theme.Success);
+                if (!manual && string.Equals(prefs.UpdateNotified, r.Version, StringComparison.Ordinal)) return;
+                prefs.UpdateNotified = r.Version;
+                try { prefs.Save(); } catch (Exception dx) { Diag.Ignored(dx); }
+                if (busy && !manual) return;      // während eines Laufs nicht stören – Ausgabe und Statuszeile zeigen es
+                if (Msg($"Version {r.Version} von HPC Copy&Sync ist erschienen (installiert: {AppVer}).\n\nDownload-Seite jetzt öffnen?",
+                        MessageBoxIcon.Information, MessageBoxButtons.YesNo, MessageBoxDefaultButton.Button1, "Neue Version") == DialogResult.Yes)
+                {
+                    try { Process.Start(r.Url); }
+                    catch (Exception ex) { Msg("Die Seite konnte nicht geöffnet werden:\n" + ex.Message + "\n\n" + r.Url, MessageBoxIcon.Warning); }
+                }
+            }
+            finally { updateRunning = false; }
+        }
+
+        /// <summary>Diagnoseprotokoll im Explorer zeigen – für den Support (Hilfe › Diagnoseprotokoll öffnen).</summary>
+        private void OpenDiagnostics()
+        {
+            string f = Diag.File;
+            try
+            {
+                if (!File.Exists(f))
+                {
+                    Msg("Das Diagnoseprotokoll ist leer – bisher ist kein Fehler aufgetreten.\n\nEs liegt dann hier:\n" + f, MessageBoxIcon.Information);
+                    return;
+                }
+                Process.Start(Robo.WinExe("explorer.exe"), "/select," + Robo.Quote(f));
+            }
             catch (Exception ex) { Msg("Der Ordner konnte nicht geöffnet werden:\n" + ex.Message, MessageBoxIcon.Warning); }
         }
 

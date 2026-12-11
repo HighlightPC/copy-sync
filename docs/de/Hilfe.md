@@ -60,7 +60,7 @@ Im Hintergrund arbeitet das Windows-Werkzeug **robocopy**. Es ist in Windows ent
 <a id="fenster"></a>
 ## Das Fenster im Überblick
 
-Das Fenster besteht aus sechs Kacheln:
+Das Fenster besteht aus Kacheln, den **Bausteinen**:
 
 | Kachel | Wofür? |
 | --- | --- |
@@ -68,12 +68,13 @@ Das Fenster besteht aus sechs Kacheln:
 | **Modus** | Kopieren, Verschieben oder Synchronisieren |
 | **Optionen** | Feineinstellungen in sechs Bereichen |
 | **Robocopy-Befehl** | Der Befehl, den das Programm ausführt |
-| **Starten und Status** | Knöpfe zum Starten, darunter Fortschritt und Ergebnis |
+| **Steuerung** | Starten, Testlauf, Vorschau, Pause, Stoppen |
+| **Fortschrittskachel** | Tempokurve mit Prognose und sechs Messwerten (anfangs ausgeblendet) |
 | **Ausgabe** | Zeile für Zeile, was gerade passiert |
 
-Ganz oben finden Sie das Menü (Datei, Ausführen, Extras, Ansicht, Hilfe). Rechts oben schaltet das Mond-Symbol den Dunkelmodus ein. Ganz unten steht die Statuszeile mit der letzten Meldung.
+Ganz oben finden Sie das Menü (Datei, Ausführen, Extras, Ansicht, Hilfe). Im dunklen Kopf zeigt die **Fortschrittsleiste** während eines Laufs Prozent, eine kleine Tempokurve, Tempo, Restzeit und Datenmenge, dazu Pause und Stopp. Rechts oben schaltet das Mond-Symbol den Dunkelmodus ein. Ganz unten steht die Statuszeile mit der letzten Meldung.
 
-Die Kacheln lassen sich mit der Maus an ihrer Titelzeile verschieben. Unter **Ansicht** können Sie die Anordnung fixieren oder zurücksetzen.
+**Eigenes Dashboard:** Jede Kachel lässt sich an ihrer Titelzeile (⠿) an eine andere Stelle oder in die andere Spalte ziehen und mit **✕** ausblenden. Jede Kachel lässt sich auch in der Größe ziehen: an der Unterkante höher oder flacher, am Rand zur Nachbarspalte (oder in der Lücke dazwischen) breiter oder schmaler, an der Ecke beides. Ein Doppelklick auf die Unterkante stellt die automatische Höhe wieder her. Ausgeblendete Bausteine holen Sie unter **Ansicht › Bausteine** oder über **Ansicht anpassen** (rechts in der Menüleiste) zurück. Dort lässt sich auch die Fortschrittsleiste im Kopf abschalten. **Ansicht › Kacheln fixieren** schützt die Anordnung, **Anordnung zurücksetzen** stellt den Ausgangszustand wieder her.
 
 <a id="pfade"></a>
 ## Quelle und Ziel
@@ -100,6 +101,8 @@ Ein Netzlaufwerk geben Sie so an: mit Laufwerksbuchstaben (`Z:\Backup`) oder als
 
 ![Die drei Modi](../img/de/modus.png)
 
+Jeder Modus hat sein Symbol. Was er tut, erscheint als Hinweis, sobald die Maus auf der Kachel steht.
+
 | Modus | Was passiert? | In der Quelle | Im Ziel |
 | --- | --- | --- | --- |
 | **Kopieren** | Neue und geänderte Dateien kommen ins Ziel. | bleibt alles | nichts wird gelöscht |
@@ -107,7 +110,7 @@ Ein Netzlaufwerk geben Sie so an: mit Laufwerksbuchstaben (`Z:\Backup`) oder als
 | **Synchronisieren** | Das Ziel wird ein genaues Abbild der Quelle. | bleibt alles | Überzähliges wird **gelöscht** |
 | **Abgleichen** | Beide Ordner kommen auf denselben Stand – in beide Richtungen. Die neuere Datei gewinnt. | Neues aus dem Ziel kommt dazu | Neues aus der Quelle kommt dazu |
 
-Verschieben ist orange markiert, Synchronisieren violett, Abgleichen petrol – so sehen Sie auf einen Blick, welcher Modus gewählt ist.
+Verschieben ist orange markiert, Synchronisieren violett, Abgleichen blau (im blauen Design „Ozean“ petrol) – so sehen Sie auf einen Blick, welcher Modus gewählt ist.
 
 > [!WARNING]
 > **Verschieben** und **Synchronisieren** löschen Dateien. Das Programm fragt deshalb vor dem Start nach. Machen Sie vorher einen Testlauf (F6).
@@ -246,7 +249,7 @@ Mehrere Einträge trennen Sie mit einem Semikolon (`;`). Das Sternchen `*` steht
 
 - **Protokolldatei** – schreibt die ganze Ausgabe zusätzlich in eine Textdatei.
 - **Bericht** – erstellt nach jedem Lauf automatisch einen Bericht als PDF oder HTML (siehe [Bericht](#bericht)).
-- **Nur Zusammenfassung** – keine Liste der einzelnen Dateien. Sinnvoll bei sehr vielen Dateien. Dann ist keine Prüfung möglich.
+- **Nur Zusammenfassung** – keine Liste der einzelnen Dateien. Sinnvoll bei sehr vielen Dateien. Dann ist keine Prüfung möglich. Fortschritt, Tempo und Restzeit erscheinen wie gewohnt; nur der Zähler „x von y Dateien“ entfällt, weil robocopy die einzelnen Dateien nicht meldet.
 - **Weitere Parameter** – für Kenner von robocopy. Der Text geht unverändert an robocopy.
 
 <a id="befehl"></a>
@@ -274,7 +277,9 @@ Nach einem Testlauf sehen Sie, wie viele Dateien kopiert würden:
 
 ![Ergebnis eines Testlaufs](../img/de/testlauf.png)
 
-Während des Laufs zeigt die Kachel den Fortschritt, die Geschwindigkeit und die Restzeit.
+Während des Laufs zeigt die Kachel eine **Tempokurve**: Waagerecht ist der Fortschritt, senkrecht das Tempo. Die Kurve wächst nur so weit, wie wirklich kopiert ist – an Dellen sehen Sie, wo es langsam lief. Ein Ball an der Spitze zeigt das aktuelle Tempo und die Restzeit, die gestrichelte Linie die **Prognose** auf Höhe des Durchschnittstempos mit der voraussichtlichen Uhrzeit. Darüber stehen groß die Prozentzahl und sechs Messwerte: Tempo, Restzeit, Daten, Spitze, Dateien und Laufzeit. Die Farbe folgt der Aufgabe: Kopieren grün, Verschieben orange, Synchronisieren violett, Abgleichen blau; angehalten wird sie bernsteinfarben.
+
+**Minimiert** zeigt das Programmsymbol in der Taskleiste den Fortschritt als **Prozent-Kachel** mit kleinem Equalizer, der sich mit dem Tempo bewegt. Steht die Übertragung, steht auch der Equalizer. Zusätzlich läuft der übliche Fortschrittsbalken von Windows auf der Taskleisten-Schaltfläche. Beides lässt sich unter **Extras › Einstellungen** anpassen.
 
 <a id="ergebnis"></a>
 ## Das Ergebnis verstehen
@@ -308,6 +313,8 @@ Die Ausgabe zeigt Zeile für Zeile, was passiert. Oben rechts wählen Sie die An
 - **Übersicht** – nur das Wichtigste.
 - **Alle** – jede einzelne Zeile, auch jede Datei.
 - **Nur Fehler & Warnungen** – nur Probleme (auch mit **F9**).
+
+**Leeren** (links neben dem Filter, auch per Rechtsklick in die Ausgabe) leert nur die Anzeige. Protokolldateien und Berichte bleiben erhalten.
 
 Die Farben helfen beim Lesen:
 
@@ -373,7 +380,7 @@ Die weiteren Reiter sind freiwillig:
 - **Bedingungen** – z. B. verpasste Läufe nachholen, nicht im Akkubetrieb, auf das Netzlaufwerk warten.
 - **Ausführung** – z. B. auch laufen, wenn niemand angemeldet ist, oder mit höchsten Rechten. Eine Aufgabe mit höchsten Rechten ist versiegelt: Wird ihr Profil später verändert, startet sie nicht mehr, bis Sie die Aufgabe unter **Geplante Aufgaben › Bearbeiten** neu speichern. Das schützt davor, dass ein fremdes Programm die Aufgabe heimlich umlenkt.
 - **Vor und nach dem Lauf** – eigene Befehle, danach herunterfahren.
-- **Meldungen** – Benachrichtigung, wenn etwas schiefging.
+- **Meldungen** – Benachrichtigung, wenn etwas schiefging, Eintrag ins Ereignisprotokoll und **Bericht per E-Mail** (siehe unten).
 
 **Ausführen › Geplante Aufgaben** (Strg+G) zeigt alle Aufgaben mit dem nächsten Lauf und dem letzten Ergebnis:
 
@@ -383,6 +390,20 @@ Hier können Sie Aufgaben bearbeiten, sofort starten, pausieren, duplizieren und
 
 > [!NOTE]
 > **Beim Anstecken eines Laufwerks** reagiert auf NTFS-Laufwerke. Ist das Laufwerk aus Quelle oder Ziel nicht dabei, passiert nichts. Für Sticks mit exFAT oder FAT nehmen Sie **Ausführen › Ordner überwachen**.
+
+**Bericht per E-Mail** – als Nachweis, dass die Sicherung gelaufen ist, z. B. für die Geschäftsführung oder einen Kunden:
+
+1. Einmalig den Postausgang einrichten: **Extras › Einstellungen › Bericht und E-Mail › E-Mail einrichten …** und oben den **Anbieter** wählen:
+   - **Microsoft 365** (auch Outlook.com, Hotmail) oder **Gmail** (auch Google Workspace): **Anmelden …** öffnet die Anmeldeseite des Anbieters im Browser – mit Mehrfaktor-Anmeldung, wie Sie es gewohnt sind. Dort erlauben Sie das Senden von E-Mails. Copy&Sync sieht Ihr Kennwort nie und darf nur senden, nicht lesen. Abgesendet wird vom angemeldeten Konto. Die Freigabe liegt verschlüsselt im Datenordner und gilt nur für Ihr Windows-Konto. Ein App-Kennwort ist nicht nötig; Microsoft schaltet die Anmeldung mit Kennwort per SMTP bei Microsoft 365 ab Ende 2026 schrittweise ab.
+   - **SMTP-Server** für alle anderen Anbieter: SMTP-Server, Port 587, Benutzer, Kennwort und Absender eintragen. Das Kennwort verwahrt die Windows-Anmeldeinformationsverwaltung. Port 465 wird nicht unterstützt.
+
+   Danach eine **Testmail** senden. Sie sieht aus wie die späteren Berichte: farbiger Kopf mit dem Ergebnis, darunter die Angaben als Übersicht.
+2. In der Aufgabe unter **Meldungen › E-Mail** wählen Sie **Bei Fehler** oder **Immer** und tragen die **Empfänger** ein (mehrere mit `;` getrennt).
+
+Die E-Mail nennt im Betreff Aufgabe, Ergebnis und Rechner, im Text je Auftrag Quelle, Ziel, kopierte Dateien, Fehler und Prüfung. Der Bericht hängt als HTML-Datei an – oder als PDF, wenn das Profil einen PDF-Bericht speichert. Ging das Senden schief, steht der Grund im Protokoll der Aufgabe und im Diagnoseprotokoll.
+
+> [!NOTE]
+> Läuft die Aufgabe unter einem anderen Windows-Konto als dem, unter dem Sie den E-Mail-Versand eingerichtet haben, melden Sie sich unter diesem Konto noch einmal an (bzw. legen dort das Kennwort ab). Bei Microsoft 365 muss ein Administrator die App eventuell einmal für das Unternehmen freigeben. Wer eine eigene App-Registrierung verwenden möchte, findet die Anleitung in [EMAIL-OAUTH.md](https://github.com/HighlightPC/copy-sync/blob/main/docs/EMAIL-OAUTH.md).
 
 > [!TIP]
 > Die Aufgaben liegen in der Windows-Aufgabenplanung. Das Programm muss dafür nicht geöffnet sein. Verwenden Sie für Netzlaufwerke besser den Netzwerkpfad (`\\NAS\Backup`) als einen Laufwerksbuchstaben (`Z:`).
@@ -407,11 +428,17 @@ Unter **Extras › Anmeldeprofile für Netzlaufwerke** legen Sie für jede Freig
 
 > Windows erlaubt je Server nur eine Anmeldung gleichzeitig. Zwei Profile mit verschiedenen Benutzern für denselben Server lassen sich nicht zugleich verbinden – das Programm bietet dann an, die andere Verbindung zu trennen.
 
+Klappt das Verbinden nicht, prüft das Programm, ob der Server über SMB (Port 445) erreichbar ist, und nennt die Ursache: SMB beim Anbieter nicht eingeschaltet (Hetzner Storage Box: „Samba-Unterstützung“ aktivieren), Port 445 vom Internetanschluss oder einer Firewall gesperrt, falscher Name der Freigabe oder ein Laufwerksbuchstabe, der schon anders belegt ist.
+
+**WebDAV-Laufwerke und große Dateien**
+
+Windows begrenzt bei WebDAV-Laufwerken (`\\server@SSL\DavWWWRoot`) die Dateigröße: in der Voreinstellung auf 50 MB, höchstens auf 4 GB. Größere Dateien scheitern mit **Fehler 223**, auch nach jeder Wiederholung. Das Programm prüft das vor dem Kopieren, nennt Zahl und Umfang der zu großen Dateien und fragt nach. Für Sicherungen mit großen Dateien verbinden Sie die Freigabe besser über SMB (`\\Server\Freigabe`).
+
 **Zugriff verweigert?**
 
 Manche Ordner darf nur ein Administrator lesen. **Datei › Als Administrator neu starten** startet das Programm mit mehr Rechten – Ihre Einstellungen bleiben erhalten. Danach können Sie unter **Optionen › Kopieren** den **Sicherungsmodus** einschalten.
 
-Soll das Programm **immer** mit Administratorrechten starten, schalten Sie **Extras › Einstellungen › Immer als Administrator starten** ein (oder wählen es am Ende des Setups). Windows fragt dann bei jedem Start nach der Bestätigung. Geplante Aufgaben und Läufe über die Befehlszeile bleiben davon unberührt. Läuft das Programm als Administrator, steht **Administrator** in der Titelzeile, im Kopf neben der Versionsnummer und in der Statusleiste.
+Soll das Programm **immer** mit Administratorrechten starten, schalten Sie **Extras › Einstellungen › Allgemein › Immer als Administrator starten** ein (oder wählen es am Ende des Setups). Windows fragt dann bei jedem Start nach der Bestätigung. Geplante Aufgaben und Läufe über die Befehlszeile bleiben davon unberührt. Läuft das Programm als Administrator, steht **Administrator** in der Titelzeile, im Kopf neben der Versionsnummer und in der Statusleiste.
 
 **Zeitstempel kontrollieren**
 
@@ -432,25 +459,47 @@ Liegt das Ziel in OneDrive (oder einem anderen synchronisierten Ordner), gibt es
 <a id="einstellungen"></a>
 ## Einstellungen, Sprache und Aussehen
 
-**Extras › Einstellungen** (Strg+,):
+**Extras › Einstellungen** (Strg+,). Links wählen Sie den Bereich, rechts stehen seine Einstellungen. Das Fenster lässt sich am Rand größer und kleiner ziehen; passt eine Seite nicht ganz hinein, rollt sie.
 
 ![Die Einstellungen](../img/de/einstellungen.png)
 
+**Allgemein**
+
 - **Sprache** – Deutsch oder Englisch. Beim allerersten Start nimmt das Programm die Sprache, die im Setup gewählt wurde, sonst die Sprache von Windows. Weitere Sprachen lassen sich als Sprachpaket ergänzen (siehe unten).
+- **Sprachpakete** – eigene Übersetzungen, siehe unten.
+- **Vor Verschieben und Synchronisieren nachfragen** – die Sicherheitsfrage vor dem Start.
+- **Immer als Administrator starten** – siehe unten.
+- **Nach neuen Versionen suchen** – einmal pro Woche fragt das Programm bei GitHub nach, ob es eine neue Version gibt, und bietet dann an, die Download-Seite zu öffnen. Es wird nichts heruntergeladen oder installiert, und es werden keine Einstellungen, Pfade oder Kennungen übertragen – GitHub erfährt wie bei jedem Seitenaufruf nur die IP-Adresse. Von Hand jederzeit über **Hilfe › Nach neuer Version suchen**.
+
+**Darstellung**
+
 - **Design** – HPC Grün, Ozean (Blau) oder Graphit (Grau).
 - **Dunkelmodus** – dunkles Fenster, angenehm am Abend. Auch mit **Strg+D** oder dem Symbol rechts oben.
 
 ![Der Dunkelmodus](../img/de/dunkel.png)
 
-- **Kacheln fixieren** – die Kacheln lassen sich dann nicht mehr versehentlich verschieben.
 - **Schlanke Scrollbalken** – moderne, schmale Rollbalken. Ausgeschaltet verwendet das Programm die Rollbalken von Windows.
 - **Hilfe-Punkte anzeigen** – die kleinen „?“ an den Kacheln.
-- **Vor Verschieben und Synchronisieren nachfragen** – die Sicherheitsfrage vor dem Start.
-- **Lange Zeilen umbrechen** – für die Ausgabe.
+
+**Dashboard**
+
+- **Bausteine** – jede Kachel ein- oder ausschalten, dazu **Fortschritt in der Kopfleiste**. Die Schalter wirken sofort im Hauptfenster; **Abbrechen** stellt den alten Stand wieder her. Beide Fortschrittsanzeigen dürfen aus sein.
+- **Größe der Kacheln** – direkt im Hauptfenster: an der **Unterkante** (kleiner Strich in der Mitte) höher oder flacher ziehen, am **Rand zur Nachbarspalte** breiter oder schmaler, an der **Ecke** beides. Ein Doppelklick auf die Unterkante stellt die automatische Höhe wieder her. Die Ausgabe füllt immer den Rest ihrer Spalte.
+- **Kacheln fixieren** – nichts lässt sich mehr versehentlich verschieben oder ausblenden. **Anordnung zurücksetzen** stellt den Ausgangszustand wieder her.
+- **Ansicht beim Programmstart** und **Lange Zeilen umbrechen** – für die Ausgabe.
+
+**Fenster und Symbol**
+
+- **Fortschritt als Symbol anzeigen** – minimiert wird das Programmsymbol zur Prozent-Kachel. Dazu **Farbe nach Aufgabenart** und **Bewegung zeigt das Tempo** (aus: ruhige Kachel ohne Equalizer).
+- **Beim Minimieren** – in die Taskleiste oder in den Infobereich neben der Uhr. Ein Klick auf das Symbol im Infobereich holt das Fenster zurück, ein Rechtsklick bietet **Öffnen** und **Beenden**.
+- **Beim Schließen (X)** – Programm beenden, in den Infobereich oder jedes Mal fragen. Läuft gerade ein Vorgang, fragt das Programm vor dem Beenden immer nach.
+**Netzwerk und Cloud** – Netzlaufwerke beim Start einbinden und das Ordnerdatum in OneDrive nachkontrollieren (siehe oben).
+
+**Bericht und E-Mail** – wie viele Dateien der Bericht höchstens auflistet, und **E-Mail einrichten …** für den Bericht nach geplanten Aufgaben (siehe [Bericht per E-Mail](#aufgaben)). Darüber steht, ob und womit der Versand eingerichtet ist.
 
 **Eigene Sprachpakete**
 
-Unter **Sprachpakete** exportiert **Vorlage exportieren** eine Datei mit allen Texten. Kopieren Sie die Datei, benennen Sie sie in `xx.lang.json` um (`xx` = Sprachkürzel, z. B. `fr`) und tragen Sie die Übersetzungen ein. Beim nächsten Öffnen der Einstellungen erscheint die Sprache in der Liste.
+Unter **Allgemein › Sprachpakete** exportiert **Vorlage exportieren** eine Datei mit allen Texten. Kopieren Sie die Datei, benennen Sie sie in `xx.lang.json` um (`xx` = Sprachkürzel, z. B. `fr`) und tragen Sie die Übersetzungen ein. Beim nächsten Öffnen der Einstellungen erscheint die Sprache in der Liste.
 
 <a id="hilfepunkte"></a>
 ## Hilfe-Punkte
@@ -559,6 +608,9 @@ Im Ordner `%APPDATA%\HPC CopySync`. Bei der portablen Version im Ordner `Daten` 
 
 **Wo finde ich die Protokolle?**
 **Extras › Protokolle öffnen**.
+
+**Etwas funktioniert nicht, aber es erscheint keine Fehlermeldung.**
+Fehler, die das Programm abfängt und übergeht, schreibt es ins **Diagnoseprotokoll**: **Hilfe › Diagnoseprotokoll öffnen**. Die Datei `Diagnose.log` liegt im Ordner `Protokolle` bei den Einstellungen und bleibt auf Ihrem Rechner – es wird nichts verschickt. Für eine Fehlermeldung an uns hängen Sie die Datei an. Sie kann Ordner- und Dateinamen enthalten; entfernen Sie vorher, was Sie nicht weitergeben möchten.
 
 **Kostet das Programm etwas?**
 Nein. Copy&Sync ist Open Source (Lizenz GPL-3.0) und kostenlos – auch für die Nutzung im Unternehmen.

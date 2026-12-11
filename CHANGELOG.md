@@ -3,6 +3,44 @@
 All notable changes to HPC Copy&Sync. The newest version comes first.
 The German release notes with all details ship with every release (`Neu-in-x.y.z.txt`).
 
+## Unreleased
+
+### Added
+- **Speed curve in the progress tile**: the curve grows with the real progress and shows the measured speed at every point, with a ball at the tip (speed and time left), a dashed forecast with the expected time of day, the percentage in large type and six readings (speed, time left, data, peak, files, elapsed time).
+- **Progress as icon when minimized**: the program icon becomes a percent tile with a small equalizer that follows the measured speed (Settings: on/off, colour by task type, motion). The Windows progress bar on the taskbar button is always shown during a run.
+- **Your own dashboard**: every tile (source and destination, mode, options, command, controls, progress) can be moved, hidden with ✕ and brought back under View › Building blocks or "Customize view" in the menu bar. The gap between the two columns can be dragged wider or narrower, the progress tile taller or flatter at its bottom edge (or Compact / Normal / Large).
+- **Progress in the header**: percent, a small speed curve, speed, time left and data plus pause and stop in the dark header; the large progress tile is hidden at first and can be switched on.
+- **Window behaviour** (Settings): minimize to the taskbar or to the notification area; the X button exits, goes to the notification area or asks every time.
+- **The analysis before the copy shows how far it is:** "1,234 folders, 56,789 files scanned" – on large NAS folders it no longer looks as if the program hangs.
+- **Report by e-mail after scheduled tasks** (task › Notifications › E-mail: on error or always) – proof of the backup with the result of each job and the report attached (HTML, or the PDF the profile saves). Outgoing mail is set up once under Settings › E-mail, with a test message; the password is kept by the Windows Credential Manager. SMTP with STARTTLS (port 587).
+- **Microsoft 365 and Gmail with modern authentication (OAuth 2.0)** for the e-mail report: choose the provider, sign in once in the browser (multi-factor authentication works as usual) and allow sending. No password or app password is stored; the program may only send mail, not read it. Sending uses Microsoft Graph and the Gmail API instead of SMTP, so it keeps working after Microsoft switches off password sign-in for SMTP (from the end of 2026). The permission is stored encrypted with Windows (DPAPI) for the current Windows account. Own app registrations can be entered (see `docs/EMAIL-OAUTH.md`).
+- **Notice of new versions:** once a week the program asks GitHub for the latest release and offers to open the download page (Settings › Start › "Check for new versions", on by default; Help › Check for a new version). Nothing is installed automatically; each new version is announced only once.
+- **Diagnostic log** (Help › Open diagnostic log): errors the program catches and skips – before, they disappeared without a trace – are written to `Protokolle\Diagnose.log` with the place in the program, at most 1 MB, only on this computer. Unexpected errors are recorded there with all details, also when a window shows them.
+- **Automated tests** for reading robocopy's output, the progress display, the delete guard, two-way sync, the command line and the version number (`tools/run_tests.sh`); they run for every change on GitHub.
+
+### Changed
+- **Every tile can be resized:** drag the bottom edge for the height, the edge towards the neighbouring column for the width, the corner for both; a double-click on the bottom edge restores the automatic height. The setting "Height of the progress tile" is gone.
+- **Mode tile is compact:** one line per mode with its own icon; the description appears as a hint on hover. Start, Test run and Preview explain themselves on hover too.
+- **Settings › Dashboard:** the switches are in two columns and take effect at once; both progress displays may be switched off.
+- **Clear output** as a button next to the filter and in the right-click menu – only the display is emptied, log files and reports are kept.
+- **E-mails in the style of the reports:** the test message and the report after scheduled tasks are now laid out like the HTML/PDF reports (dark header, coloured result band, key figures per job) – with a plain-text version for mail programs that show no HTML.
+- **Header:** the line below the name is now just "Copy · Move · Synchronize"; the progress in the header never covers it and shortens its own text instead of cutting it off.
+- **Options tile** is as high as the page shown – no empty space below short pages. The settings window is resizable, as high as the page shown, and language packs moved to General.
+- **Narrow windows:** the mode tiles go two by two, switch descriptions wrap, the output filter moves below the title and the key figures in the progress tile get smaller instead of being cut off.
+- **Settings reorganised**: sections on the left (General, Appearance, Dashboard, Window and icon, Network and cloud, Report and e-mail), one column per page, so long descriptions no longer overflow or overlap. The e-mail setup is under "Report and e-mail" and shows whether sending is set up.
+- **Start, test run, preview, pause and stop** are a tile of their own ("Controls"), separate from the progress.
+- **Two-way sync is now marked in blue** instead of teal, so it is clearly distinct from Copy (green). In the blue "Ocean" design it stays teal.
+
+### Fixed
+- **WebDAV behind an SMB path is recognized:** if port 445 is blocked, Windows silently connects `\\\\server\\share` via WebDAV. The program now looks at the network provider of the connection, not only at the path: sign-in profiles say "connected via WebDAV" with the consequences (slow, file size limit), and the check for files that are too large runs for such drives as well.
+- **"Deleted in destination" shown while copying:** robocopy reports files that exist only in the destination as "*EXTRA" in every mode. During a plain copy the progress line called them "deleted in destination" although nothing is deleted (no /MIR, no /PURGE). It now says "only in the destination (kept)"; "deleted" appears only when synchronizing.
+- **Verification counted failed files several times:** with multi-threaded copying robocopy names a file again at every retry (with " Retrying..." appended). Each attempt was counted as its own copied file – 13 files that could not be copied showed up as "52 differences", some with " Retrying..." in the name. Failed attempts no longer count, the suffix is cut off, and files robocopy could not copy are not reported a second time by the verification.
+- **Error 223 on WebDAV drives is explained:** Windows limits the file size on WebDAV drives (50 MB by default, 4 GB at most). Before the copy starts the program now checks whether files exceed the limit, says how many and recommends SMB; after a run with error 223 the output explains the cause instead of leaving only robocopy's retries.
+- **Sign-in profiles: "share not found" says why:** on errors 53 and 67 the program tests port 445 and names the cause – SMB not enabled at the provider (Hetzner Storage Box: Samba support), port 445 blocked, wrong share name – and points out when the drive letter is already used by another connection such as WebDAV.
+- **"Summary only" (/NFL /NDL) no longer slows the copy down or loses the progress display.** Without the file list the analysis before the copy was skipped, so one big file was copied with /MT (about 40 % of the speed) and the old progress bar appeared. The analysis now runs in this mode too.
+- **E-mail settings window** was too low on first opening and cut off the fields and buttons.
+- **Progress after a retry:** when robocopy copies a file again after an error (e.g. a network interruption), the bytes of the failed attempt no longer count. Before, percent and remaining time could run ahead. A file that fails after all retries no longer counts as copied during the run. The display never runs backwards.
+
 ## 2.0.1
 
 ### Fixed

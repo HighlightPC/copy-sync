@@ -86,11 +86,16 @@ namespace RobocopyUI
         private ToolStripMenuItem miFailures, miShellMenu, miReport, miAdmin;
         private FlatButton btnTest, btnStart, btnStop, btnPause, btnPreview;
         private RunPanel runPanel;
+        private Panel runHost;
+        private HeaderPanel headerHost;
+        private HeaderProgress headerProgress;
+        private TableLayoutPanel rootTable;
         private ToolStripMenuItem miPause;
         private StatusBar statusBar;
         private Control[] lockable;
         private ToolStripItem[] idleOnly, busyOnly;
         private readonly ToolTip tip = new ToolTip { AutoPopDelay = 20000 };
+        private readonly Dictionary<string, int> tileHeights = new Dictionary<string, int>();   // von Hand gezogene Kachelhöhen (Pixel bei 100 %)
 
         // Zustand
         private bool loading, busy, closeWhenDone;
@@ -136,11 +141,12 @@ namespace RobocopyUI
         {
             cli = options ?? new CliOptions();
             if (cli.Minimized) WindowState = FormWindowState.Minimized;
-            using (var g = Graphics.FromHwnd(IntPtr.Zero)) Theme.Scale = g.DpiX / 96f;
+            using (var g = Graphics.FromHwnd(IntPtr.Zero)) Theme.Scale = g.DpiX / 96f * Theme.FontZoom;   // FontZoom: nur Bildschirmprüfung
             Font = Theme.Regular(9.75f);
             Text = AppName + " – Kopieren mit Original-Zeitstempeln";
             BackColor = Theme.Surface;
-            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception dx) { Diag.Ignored(dx); }
+            InitSymbol();
             var wa = Screen.PrimaryScreen.WorkingArea;
             Size = new Size(Math.Min(Px(1320), wa.Width - 20), Math.Min(Px(920), wa.Height - 20));
             MinimumSize = new Size(Math.Min(Px(1000), wa.Width), Math.Min(Px(640), wa.Height));
@@ -164,7 +170,7 @@ namespace RobocopyUI
 
             MigrateOldSettings();
             var initial = new Settings();
-            if (File.Exists(CfgFile)) { try { initial = Settings.Load(CfgFile); } catch { } }
+            if (File.Exists(CfgFile)) { try { initial = Settings.Load(CfgFile); } catch (Exception dx) { Diag.Ignored(dx); } }
             ApplySettings(initial);
             SyncShellMenu();
             SetBusy(false);
@@ -209,7 +215,7 @@ namespace RobocopyUI
         {
             base.OnLoad(e);
             // dunkle Scrollbalken für Konsole und Befehlsvorschau (Windows 10 1809+)
-            try { SetWindowTheme(tbOutput.Handle, "DarkMode_Explorer", null); SetWindowTheme(tbCommand.Handle, "DarkMode_Explorer", null); } catch { }
+            try { SetWindowTheme(tbOutput.Handle, "DarkMode_Explorer", null); SetWindowTheme(tbCommand.Handle, "DarkMode_Explorer", null); } catch (Exception dx) { Diag.Ignored(dx); }
         }
 
         // =====================================================================
@@ -221,11 +227,24 @@ namespace RobocopyUI
             ForeColor = Theme.Text, Margin = new Padding(Px(2), Px(3), Px(10), Px(3))
         };
 
-        private static Label NewInfo(string text) => new Label
+        private static Label NewInfo(string text)
         {
-            Text = text, AutoSize = true, Anchor = AnchorStyles.Left, UseMnemonic = false, ForeColor = Theme.Muted,
-            Font = Theme.Regular(8.75f), MaximumSize = new Size(Px(660), 0), Margin = new Padding(Px(2), Px(8), Px(2), Px(2))
-        };
+            var l = new Label
+            {
+                Text = text, AutoSize = true, Anchor = AnchorStyles.Left, UseMnemonic = false, ForeColor = Theme.Muted,
+                Font = Theme.Regular(8.75f), MaximumSize = new Size(Px(660), 0), Margin = new Padding(Px(2), Px(8), Px(2), Px(2))
+            };
+            // in schmalen Kacheln auf die vorhandene Breite umbrechen – sonst fehlt die letzte Zeile
+            EventHandler fit = (s, e) =>
+            {
+                if (l.Parent == null || l.Parent.ClientSize.Width < Px(60)) return;
+                int w = Math.Max(Px(120), Math.Min(Px(660), l.Parent.ClientSize.Width - l.Left - l.Margin.Right - l.Parent.Padding.Right));
+                if (l.MaximumSize.Width != w) l.MaximumSize = new Size(w, 0);
+            };
+            l.ParentChanged += (s, e) => { if (l.Parent != null) { l.Parent.SizeChanged += fit; fit(s, e); } };
+            l.LocationChanged += fit;
+            return l;
+        }
 
         private static TextBox NewText() => new TextBox();
 
@@ -239,7 +258,7 @@ namespace RobocopyUI
                 foreach (var f in Directory.GetFiles(OldCfgDir, "*.json"))
                     File.Copy(f, Path.Combine(CfgDir, Path.GetFileName(f)), false);
             }
-            catch { }
+            catch (Exception dx) { Diag.Ignored(dx); }
         }
 
         private static NumericUpDown NewNum(int min, int max, int value) => new NumericUpDown
@@ -355,7 +374,7 @@ namespace RobocopyUI
                 var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("hpc-logo-white.png");
                 return s == null ? null : Image.FromStream(s);
             }
-            catch { return null; }
+            catch (Exception dx) { Diag.Ignored(dx); return null; }
         }
 
         // =====================================================================
@@ -364,10 +383,11 @@ namespace RobocopyUI
         private void BuildUi()
         {
             // --- Kopf + Menü ---------------------------------------------------------
-            var header = new HeaderPanel(LoadLogo(), "Copy&Sync", "Kopieren · Verschieben · Synchronisieren · Abgleichen – mit Original-Zeitstempeln");
+            var header = new HeaderPanel(LoadLogo(), "Copy&Sync", "Kopieren · Verschieben · Synchronisieren");
             header.Badge = "v" + AppVer;
             if (ShowsAdmin) header.Badge2 = L.T("Administrator");
             header.ThemeClick += (s, e) => ToggleDark();
+            headerHost = header;
 
             // --- Quelle und Ziel --------------------------------------------------------
             tbSource = NewText();
@@ -409,8 +429,25 @@ namespace RobocopyUI
             gMode.Controls.Add(rbMove, 1, 0);
             gMode.Controls.Add(rbMirror, 2, 0);
             gMode.Controls.Add(rbTwoWay, 3, 0);
-            ModeTile.Fit((ModeTile)rbCopy, (ModeTile)rbMove, (ModeTile)rbMirror, (ModeTile)rbTwoWay);
             var cardMode = NewCard("Modus", gMode);
+            // schmale Spalte: zwei Reihen mit je zwei Kacheln, damit kein Titel abgeschnitten wird
+            var modeTiles = new[] { (ModeTile)rbCopy, (ModeTile)rbMove, (ModeTile)rbMirror, (ModeTile)rbTwoWay };
+            int modeNeed = modeTiles.Max(t => t.TitleWidth + t.Margin.Horizontal);
+            // die Erklärung steht nicht mehr in der Kachel, sondern erscheint beim Überfahren mit der Maus
+            foreach (var t in modeTiles) tip.SetToolTip(t, t.Text + ": " + t.Description);
+            void fitModes()
+            {
+                int cols = gMode.Width >= 4 * modeNeed || gMode.Width < Px(80) ? 4 : 2;
+                if (gMode.ColumnCount == cols) return;
+                gMode.SuspendLayout();
+                gMode.ColumnStyles.Clear(); gMode.RowStyles.Clear();
+                gMode.ColumnCount = cols; gMode.RowCount = 4 / cols;
+                for (int i = 0; i < cols; i++) gMode.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / cols));
+                for (int i = 0; i < 4 / cols; i++) gMode.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                for (int i = 0; i < 4; i++) gMode.SetCellPosition(modeTiles[i], new TableLayoutPanelCellPosition(i % cols, i / cols));
+                gMode.ResumeLayout();
+            }
+            gMode.SizeChanged += (s, e) => fitModes();
             AddHelp(cardMode, "mode");
 
             // --- Optionen (Navigation + Seiten) ----------------------------------------------
@@ -548,15 +585,61 @@ namespace RobocopyUI
             AddRow(p4, null, NewInfo("Werden unverändert an robocopy übergeben, z. B. /XA:H (versteckte Dateien auslassen)"));
 
             var pages = new Control[] { p1, p2, p3n, p3, p5, p4 };
-            var pageHost = new Panel { Dock = DockStyle.Top, Height = Px(280), AutoScroll = true, BackColor = Theme.Card, Margin = new Padding(0, Px(10), 0, 0) };
-            foreach (var p in pages) { p.Visible = false; pageHost.Controls.Add(p); }
-            // Höhe = höchste Seite, damit nichts abgeschnitten wird und kein Leerraum entsteht
-            Load += (s, e) =>
+            // Höhe = die gerade gezeigte Seite (AutoSize): nichts abgeschnitten, kein Leerraum unter kurzen Seiten.
+            // Zieht der Nutzer die Kachel an der Unterkante, gilt seine Höhe und die Seite rollt.
+            tileHeights.Clear();
+            foreach (var part in (prefs.TileHeights ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
             {
-                int h = 0;
-                foreach (var p in pages) h = Math.Max(h, p.GetPreferredSize(new Size(pageHost.ClientSize.Width, 0)).Height);
-                if (h > 0) pageHost.Height = h + Px(4);
+                var kv = part.Split(':');
+                if (kv.Length == 2 && int.TryParse(kv[1], out int hv) && hv > 0) tileHeights[kv[0].Trim()] = hv;
+            }
+            var pageHost = new Panel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, BackColor = Theme.Card, Margin = new Padding(0, Px(10), 0, 0) };
+            foreach (var p in pages) { p.Visible = false; pageHost.Controls.Add(p); }
+            int optHeight = tileHeights.TryGetValue("opt", out int oh) ? Px(oh) : 0;
+            int fitW = -1;
+            Action fitPage = () =>
+            {
+                if (optHeight > 0)
+                {
+                    if (pageHost.AutoSize) pageHost.AutoSize = false;
+                    pageHost.AutoScroll = true;
+                    if (pageHost.Height != optHeight) pageHost.Height = optHeight;
+                }
+                else
+                {
+                    pageHost.AutoScroll = false;
+                    if (!pageHost.AutoSize) pageHost.AutoSize = true;
+                }
             };
+            // schmale Spalte: Schalter- und Hinweistexte brechen um, Zeilen mit mehreren Feldern laufen in die nächste Zeile,
+            // nichts ragt rechts hinaus (Auswahlfelder passt das Raster selbst an)
+            Action fitOptions = () =>
+            {
+                int W = pageHost.ClientSize.Width - Px(4);
+                if (W < Px(120)) return;
+                int offset(Control c) { int x = 0; for (var k = c; k != null && k != pageHost; k = k.Parent) x += k.Left; return Math.Max(0, x); }
+                void walk(Control parent)
+                {
+                    foreach (Control c in parent.Controls)
+                    {
+                        int room = Math.Max(Px(120), W - offset(c) - c.Margin.Right);
+                        if (c is ToggleSwitch t) t.MaxWidth = room;
+                        else if (c is Segmented sg) sg.MaxWidth = room;
+                        else if (c is FlowLayoutPanel f)
+                        {
+                            if (!f.WrapContents) f.WrapContents = true;
+                            if (f.MaximumSize.Width != room) f.MaximumSize = new Size(room, 0);
+                            walk(f);
+                        }
+                        else if (c is TableLayoutPanel) walk(c);
+                    }
+                }
+                pageHost.SuspendLayout();
+                for (int pass = 0; pass < 2; pass++) foreach (var p in pages) walk(p);   // zweiter Durchgang: Spalten haben sich gesetzt
+                pageHost.ResumeLayout(true);
+            };
+            Load += (s, e) => { fitOptions(); fitPage(); };
+            pageHost.Resize += (s, e) => { if (pageHost.ClientSize.Width != fitW) { fitW = pageHost.ClientSize.Width; fitOptions(); fitPage(); } };
             var nav = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, BackColor = Theme.Card, Margin = new Padding(0), Dock = DockStyle.Top };
             string[] navNames = { "Zeitstempel", "Kopieren", "Tempo", "Filter", "Sicherheit", "Protokoll" };
             for (int i = 0; i < navNames.Length; i++)
@@ -564,7 +647,7 @@ namespace RobocopyUI
                 var pill = new NavPill(navNames[i]);
                 var page = pages[i];
                 int pageIndex = i;
-                pill.CheckedChanged += (s, e) => { if (((RadioButton)s).Checked) { optPage = pageIndex; foreach (var p in pages) p.Visible = p == page; } };
+                pill.CheckedChanged += (s, e) => { if (((RadioButton)s).Checked) { optPage = pageIndex; foreach (var p in pages) p.Visible = p == page; fitPage(); } };
                 nav.Controls.Add(pill);
                 if (i == 0) pill.Checked = true;
             }
@@ -594,22 +677,22 @@ namespace RobocopyUI
             AddHelp(cardCmd, "cmd");
 
             // --- Aktionen -------------------------------------------------------------------------
-            btnStart = new FlatButton("▶  Starten", ButtonKind.Primary, 120, 44);
-            btnTest = new FlatButton("Testlauf", ButtonKind.Secondary, 86, 44);
-            btnPreview = new FlatButton("Vorschau", ButtonKind.Secondary, 90, 44);
-            btnPause = new FlatButton("❚❚  Pause", ButtonKind.Secondary, 100, 44);
-            btnStop = new FlatButton("■  Stoppen", ButtonKind.Danger, 92, 44);
+            btnStart = new FlatButton("▶  Starten", ButtonKind.Primary, 104, 44);
+            btnTest = new FlatButton("Testlauf", ButtonKind.Secondary, 80, 44);
+            btnPreview = new FlatButton("Vorschau", ButtonKind.Secondary, 84, 44);
+            btnPause = new FlatButton("❚❚  Pause", ButtonKind.Secondary, 92, 44);
+            btnStop = new FlatButton("■  Stoppen", ButtonKind.Danger, 88, 44);
             btnPreview.Click += (s, e) => ShowPreview();
-            tip.SetToolTip(btnPreview, "Vorschau der Änderungen (Umschalt+F6): Liste, was neu ist, sich ändert oder gelöscht würde. Verändert nichts.");
+            tip.SetToolTip(btnPreview, "Vorschau (Umschalt+F6): Liste in einem eigenen Fenster – was neu ist, sich ändert oder gelöscht würde. Verändert nichts.");
             btnStart.Click += (s, e) => StartRun(false);
             btnTest.Click += (s, e) => StartRun(true);
             btnPause.Click += (s, e) => TogglePause();
             btnStop.Click += (s, e) => StopRun();
-            tip.SetToolTip(btnStart, "Starten (F5)");
-            tip.SetToolTip(btnTest, "Testlauf (F6): zeigt, was kopiert/gelöscht würde – ohne etwas zu verändern (/L).");
+            tip.SetToolTip(btnStart, "Starten (F5): führt den gewählten Modus jetzt wirklich aus – kopiert, verschiebt oder synchronisiert von Quelle nach Ziel.");
+            tip.SetToolTip(btnTest, "Testlauf (F6): spielt den Lauf nur durch und zeigt in der Ausgabe, was kopiert oder gelöscht würde. Verändert nichts (/L).");
             tip.SetToolTip(btnPause, "Kopieren anhalten und später fortsetzen (F8)");
             tip.SetToolTip(btnStop, "Stoppen (Umschalt+F5)");
-            var actions = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, BackColor = Theme.Surface, Margin = new Padding(0, 0, 0, Px(8)) };
+            var actions = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, BackColor = Theme.Card, Margin = new Padding(0) };
             actions.Controls.AddRange(new Control[] { btnStart, btnTest, btnPreview, btnPause, btnStop });
             runPanel = new RunPanel { Dock = DockStyle.Fill };
 
@@ -630,37 +713,102 @@ namespace RobocopyUI
             outFilter.SelectedChanged += (s, e) => SetOutView(outFilter.Selected);
             outFilter.ReserveCount(2, "999");
             cardOut.Controls.Add(outFilter);
+            // „Leeren“ neben dem Filter: leert nur die Anzeige – Protokolldateien und Berichte bleiben erhalten
+            var btnClearOut = new FlatButton("Leeren", ButtonKind.Ghost, 72, 30);
+            btnClearOut.Click += (s, e) => { ClearOutput(); SetStatus("Ausgabe geleert – Protokolldateien und Berichte bleiben erhalten."); };
+            tip.SetToolTip(btnClearOut, "Ausgabe leeren: leert nur die Anzeige in diesem Fenster. Protokolldateien und Berichte bleiben erhalten.");
+            cardOut.Controls.Add(btnClearOut);
+            var outMenu = new ContextMenuStrip();
+            outMenu.Items.Add(L.T("Ausgabe leeren"), null, (s, e) => btnClearOut.PerformClick());
+            tbOutput.ContextMenuStrip = outMenu;
             placeFilter = () =>
             {
                 var host = outFilter.Parent;
-                if (host != null) outFilter.Location = new Point(host.ClientSize.Width - outFilter.Width - Px(14), host == cardOut ? Px(8) : Px(10));
+                if (host == null) return;
+                if (btnClearOut.Parent != host) host.Controls.Add(btnClearOut);
+                int gapC = Px(8);
+                if (host != cardOut)
+                {
+                    outFilter.Location = new Point(host.ClientSize.Width - outFilter.Width - Px(14), Px(10));
+                    btnClearOut.Location = new Point(outFilter.Left - gapC - btnClearOut.Width, Px(10));
+                    return;
+                }
+                // rechts neben dem Titel, links von ⠿ und ✕; reicht der Platz nicht, in eine eigene Zeile unter den Titel
+                int right = cardOut.ClientSize.Width - Px(14) - (cardOut.Editable ? Px(50) : 0);
+                int left = cardOut.TitleRight + Px(40);
+                bool below = right - outFilter.Width - gapC - btnClearOut.Width < left;
+                int padTop = below ? Px(42) + outFilter.Height + Px(6) : Px(42);
+                if (cardOut.Padding.Top != padTop) cardOut.Padding = new Padding(cardOut.Padding.Left, padTop, cardOut.Padding.Right, cardOut.Padding.Bottom);
+                outFilter.Location = below ? new Point(Px(16), Px(40)) : new Point(right - outFilter.Width, Px(8));
+                btnClearOut.Location = below ? new Point(right - btnClearOut.Width, Px(8)) : new Point(outFilter.Left - gapC - btnClearOut.Width, Px(8));
             };
             cardOut.Resize += (s, e) => placeFilter();
+            cardOut.EditableChanged += () => placeFilter();
             outFilter.Resize += (s, e) => placeFilter();
             tip.SetToolTip(outFilter, "Ausgabe filtern – auch mit F9");
 
             // --- Spalten ------------------------------------------------------------------------------
             // Kacheln: frei anordenbar (an der Titelzeile ziehen); Start-Leiste und Status wandern gemeinsam
-            var runBlock = new TableLayoutPanel { ColumnCount = 1, RowCount = 2, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill, BackColor = Theme.Surface, Margin = new Padding(0) };
-            runBlock.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            runBlock.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            runBlock.RowStyles.Add(new RowStyle(SizeType.Absolute, Px(152)));
-            runBlock.Controls.Add(actions, 0, 0);
-            runBlock.Controls.Add(runPanel, 0, 1);
+            // Steuerung und Fortschritt sind eigene Bausteine (ab 2.1): einzeln verschieben, ausblenden, Fortschritt in der Höhe ziehen
+            var cardActions = NewCard(null, actions);
+            runPanel.PlotHeight = prefs.ProgressPlot;
+            runHost = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Surface, Margin = new Padding(0, 0, 0, Px(12)), Height = runPanel.WantedHeight };
+            runPanel.Margin = new Padding(0);
+            runHost.Controls.Add(runPanel);
+            runPanel.WantedHeightChanged += () => runHost.Height = runPanel.WantedHeight;
             tiles = new TileLayout(this) { Locked = prefs.LockLayout };
             tiles.Add("paths", cardPaths, cardPaths, Px(40));
             tiles.Add("mode", cardMode, cardMode, Px(40));
             tiles.Add("opt", cardOpt, cardOpt, Px(40));
             tiles.Add("cmd", cardCmd, cardCmd, Px(40));
-            tiles.Add("run", runBlock, runPanel, Px(32));
+            tiles.Add("actions", cardActions, cardActions, Px(400));
+            tiles.Add("run", runHost, runPanel, Px(32));
             tiles.Add("out", cardOut, cardOut, Px(40));
+            // Größe ziehen: Unterkante = Höhe, Rand zur Nachbarspalte = Breite der Spalte, Ecke = beides
+            int logical(int px) => (int)Math.Round(px / Theme.Scale);
+            void plain(string id, Card card)
+            {
+                if (tileHeights.TryGetValue(id, out int h0)) card.MinimumSize = new Size(0, Px(h0));
+                tiles.EnableResize(id, card, () => card.Height,
+                    v => { card.MinimumSize = new Size(0, v); tileHeights[id] = logical(v); },
+                    () => { card.MinimumSize = Size.Empty; tileHeights.Remove(id); });
+            }
+            plain("paths", cardPaths);
+            plain("mode", cardMode);
+            plain("actions", cardActions);
+            tiles.EnableResize("opt", cardOpt, () => pageHost.Height,
+                v => { optHeight = Math.Max(Px(60), v); tileHeights["opt"] = logical(optHeight); fitPage(); },
+                () => { optHeight = 0; tileHeights.Remove("opt"); fitPage(); });
+            Action<int> setCmd = v => { v = Math.Max(Px(40), v); code.MinimumSize = new Size(0, v); code.Height = v; };
+            if (tileHeights.TryGetValue("cmd", out int ch)) setCmd(Px(ch));
+            tiles.EnableResize("cmd", cardCmd, () => code.Height,
+                v => { setCmd(v); tileHeights["cmd"] = logical(Math.Max(Px(40), v)); },
+                () => { code.MinimumSize = Size.Empty; code.Height = Px(64); tileHeights.Remove("cmd"); });
+            tiles.EnableResize("run", runPanel, () => runHost.Height,
+                v => runPanel.PlotHeight = logical(v) - 206,
+                () => runPanel.PlotHeight = RunPanel.PlotNormal);
+            tiles.EnableResize("out", cardOut, () => cardOut.Height, v => { }, null);   // füllt den Rest der Spalte: nur die Breite
+            tiles.HeightChanged += id =>
+            {
+                prefs.ProgressPlot = runPanel.PlotHeight;
+                prefs.TileHeights = string.Join(",", tileHeights.Select(kv => kv.Key + ":" + kv.Value));
+                SavePrefs();
+            };
+            tiles.SplitDrag += x => SetSplitAt(x);
+            tiles.SplitDragEnd += () => { prefs.ColumnSplit = (int)Math.Round(rootTable.ColumnStyles[0].Width); SavePrefs(); };
             tiles.Changed += () => { prefs.Layout = tiles.Serialize(); SavePrefs(); };
             tiles.DetachRequested += p => DetachOutput(p);
-            tiles.Load(prefs.Layout);
+            tiles.HiddenChanged += id =>
+            {
+                prefs.HiddenTiles = tiles.HiddenIds; SavePrefs(); UpdateViewMenu();
+                SetStatus(string.Format(L.T("„{0}“ ausgeblendet – zurückholen unter Ansicht › Bausteine."), L.T(TileLayout.Hideable.First(h => h.id == id).name)));
+            };
+            tiles.Load(prefs.Layout, prefs.HiddenTiles);
 
-            var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Theme.Surface, Padding = new Padding(Px(14), Px(14), Px(14), Px(4)) };
-            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 54));
-            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 46));
+            var root = rootTable = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Theme.Surface, Padding = new Padding(Px(14), Px(14), Px(14), Px(4)) };
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, prefs.ColumnSplit));
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100 - prefs.ColumnSplit));
+            InitColumnSplit(root);
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             root.Controls.Add(prefs.SlimScroll ? new SlimHost(tiles.Hosts[0]) : tiles.Hosts[0], 0, 0);
             root.Controls.Add(prefs.SlimScroll ? new SlimHost(tiles.Hosts[1]) : tiles.Hosts[1], 1, 0);
@@ -733,7 +881,7 @@ namespace RobocopyUI
             miDark.Checked = Theme.IsDark;
             miLock = AddMenu(mView.DropDownItems, "Kacheln &fixieren", ToggleLock);
             miLock.Checked = prefs.LockLayout;
-            AddMenu(mView.DropDownItems, "Anordnung &zurücksetzen", () => tiles.Reset());
+            BuildViewMenu(mView);
 
             var mHelp = new ToolStripMenuItem("&Hilfe");
             menu.Items.Add(mHelp);
@@ -744,6 +892,8 @@ namespace RobocopyUI
             AddMenu(mHelp.DropDownItems, "Robocopy-&Exitcodes", ShowExitCodeHelp);
             AddMenu(mHelp.DropDownItems, "&Befehlszeile und Aufgabenplanung", ShowCliHelp);
             mHelp.DropDownItems.Add(new ToolStripSeparator());
+            AddMenu(mHelp.DropDownItems, "Nach neuer &Version suchen", () => { _ = CheckForUpdate(true); });
+            AddMenu(mHelp.DropDownItems, "&Diagnoseprotokoll öffnen", OpenDiagnostics);
             AddMenu(mHelp.DropDownItems, "&Über …", ShowAbout);
 
             HpcMenuRenderer.Style(menu);
@@ -753,6 +903,7 @@ namespace RobocopyUI
             Controls.Add(statusBar);
             Controls.Add(menu);
             Controls.Add(header);
+            InitHeaderProgress();
             MainMenuStrip = menu;
 
             lockable = new Control[] { cardPaths, cardMode, cardOpt };
@@ -953,15 +1104,20 @@ namespace RobocopyUI
             RebuildOutput();
         }
 
-        private void ShowSettings()
+        private void ShowSettings() => ShowSettings(SettingsDialog.Page.General);
+
+        private void ShowSettings(SettingsDialog.Page page)
         {
-            using var dlg = new SettingsDialog(prefs);
-            if (dlg.ShowDialog(this) != DialogResult.OK) return;
+            using var dlg = new SettingsDialog(prefs, page);
+            // Bausteine sofort ein- und ausblenden, noch während das Fenster offen ist; „Abbrechen“ stellt den alten Stand wieder her
+            dlg.DashboardChanged += () => PreviewDashboard(dlg.HiddenTilesNow, dlg.HeaderProgressNow);
+            if (dlg.ShowDialog(this) != DialogResult.OK) { ApplyDashboardPrefs(); return; }
             dlg.Apply();
             SavePrefs();
             if (tbOutput.WordWrap != prefs.WrapOutput) { tbOutput.WordWrap = prefs.WrapOutput; RebuildOutput(); }
             tiles.Locked = prefs.LockLayout; miLock.Checked = prefs.LockLayout;
-            if (dlg.ResetLayout) tiles.Reset();
+            ApplyDashboardPrefs();
+            if (dlg.ResetLayout) ResetDashboard();
             SetStatus("Einstellungen gespeichert.", Theme.Success);
             // Sprache, Design, Hell/Dunkel: Fenster neu aufbauen
             if (prefs.Language != L.Code || prefs.Design != Theme.Design || prefs.Dark != Theme.IsDark || dlg.NeedsRebuild) RebuildUi();
@@ -1123,7 +1279,7 @@ namespace RobocopyUI
         private static void SetRedraw(Control c, bool on)
         {
             if (!ProcessControl.IsWindows) return;
-            try { SendMessage(c.Handle, 0x000B /* WM_SETREDRAW */, (IntPtr)(on ? 1 : 0), IntPtr.Zero); if (on) c.Invalidate(); } catch { }
+            try { SendMessage(c.Handle, 0x000B /* WM_SETREDRAW */, (IntPtr)(on ? 1 : 0), IntPtr.Zero); if (on) c.Invalidate(); } catch (Exception dx) { Diag.Ignored(dx); }
         }
 
         private void SetStatus(string text, Color? color = null) => statusBar.Set(text, color ?? Theme.Primary);
@@ -1139,7 +1295,9 @@ namespace RobocopyUI
             btnTest.Enabled = btnStart.Enabled = btnPreview.Enabled = !value;
             btnStop.Enabled = value;
             if (value) { opStart = DateTime.Now; pausedTotal = TimeSpan.Zero; }
+            if (!value) symPct = -1;
             UpdatePauseUi();
+            UpdateSymbol();
             // Fokus nicht auf einem gesperrten Element lassen – sonst kommen Tastenkürzel nicht an
             var ac = ActiveControl;
             while (ac is ContainerControl cc && cc.ActiveControl != null) ac = cc.ActiveControl;
