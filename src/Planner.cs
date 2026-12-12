@@ -503,6 +503,8 @@ namespace RobocopyUI
         // Meldungen
         [DataMember] public string Notify;            // Off | Error | Always
         [DataMember] public bool StayOpenOnError, EventLog, WarnOnStart;
+        [DataMember] public string MailWhen;          // Bericht per E-Mail: Off | Error | Always
+        [DataMember] public string MailTo;            // Empfänger, getrennt durch ; oder ,
 
         public static readonly (string Key, string Text)[] AfterItems =
         {
@@ -519,7 +521,7 @@ namespace RobocopyUI
         private void OnDeserialized(StreamingContext c)
         {
             Spec ??= new ScheduleSpec(); Profiles ??= new List<string>(); User ??= "";
-            PreCommand ??= ""; PostCommand ??= ""; AfterAction ??= "None"; Notify ??= "Error";
+            PreCommand ??= ""; PostCommand ??= ""; AfterAction ??= "None"; Notify ??= "Error"; MailWhen ??= "Off"; MailTo ??= "";
         }
 
         private void SetDefaults()
@@ -527,7 +529,7 @@ namespace RobocopyUI
             Spec = new ScheduleSpec(); Profiles = new List<string>(); StopOnError = false; User = "";
             WaitMinutes = 0; MinFreeGB = 0; RetryCount = 0; RetryMinutes = 10;
             PreCommand = ""; PostCommand = ""; PreMustSucceed = true; AfterAction = "None"; AfterOnlyOk = true; KeepDays = 90;
-            Notify = "Error"; StayOpenOnError = false; EventLog = false; WarnOnStart = true;
+            Notify = "Error"; StayOpenOnError = false; EventLog = false; WarnOnStart = true; MailWhen = "Off"; MailTo = "";
         }
 
         public static string SafeName(string name)
@@ -552,7 +554,7 @@ namespace RobocopyUI
                 using var fs = File.OpenRead(f);
                 return (TaskOptions)new DataContractJsonSerializer(typeof(TaskOptions)).ReadObject(fs);
             }
-            catch { return null; }
+            catch (Exception dx) { Diag.Ignored(dx); return null; }
         }
 
         /// <summary>Die Optionsdatei als Bytes – genau so wird sie gespeichert (und für das Siegel verwendet).</summary>
@@ -629,7 +631,7 @@ namespace RobocopyUI
         {
             if (string.IsNullOrWhiteSpace(f)) return false;
             try { string e = Path.GetExtension(f).ToLowerInvariant(); return e == ".log" || e == ".txt" || e == ".html" || e == ".htm" || e == ".pdf"; }
-            catch { return false; }
+            catch (Exception dx) { Diag.Ignored(dx); return false; }
         }
 
         public static TaskHistory Load(string file)
@@ -642,7 +644,7 @@ namespace RobocopyUI
                 h.Runs ??= new List<TaskRun>();
                 return h;
             }
-            catch { return new TaskHistory(); }
+            catch (Exception dx) { Diag.Ignored(dx); return new TaskHistory(); }
         }
 
         public static void Append(string file, TaskRun run)
@@ -750,10 +752,10 @@ namespace RobocopyUI
             };
             using (var p = Process.Start(psi))
             {
-                try { p.StandardInput.Close(); } catch { }        // Rückfragen (z. B. nach einem Kennwort) sollen scheitern statt hängen
+                try { p.StandardInput.Close(); } catch (Exception dx) { Diag.Ignored(dx); }        // Rückfragen (z. B. nach einem Kennwort) sollen scheitern statt hängen
                 var err = p.StandardError.ReadToEndAsync();
                 string o = p.StandardOutput.ReadToEnd();
-                if (!p.WaitForExit(60000)) { try { p.Kill(); } catch { } return (-1, "Die Aufgabenplanung antwortet nicht."); }
+                if (!p.WaitForExit(60000)) { try { p.Kill(); } catch (Exception dx) { Diag.Ignored(dx); } return (-1, "Die Aufgabenplanung antwortet nicht."); }
                 string e = err.Result;
                 return (p.ExitCode, (o + "\n" + e).Trim());
             }
@@ -787,7 +789,7 @@ namespace RobocopyUI
                 var (code, output) = Run(args.ToArray());
                 return code == 0 ? null : (output.Length > 0 ? output : "schtasks meldet Code " + code);
             }
-            finally { try { File.Delete(tmp); } catch { } }
+            finally { try { File.Delete(tmp); } catch (Exception dx) { Diag.Ignored(dx); } }
         }
 
         private const string NoCom = "\u0001";
@@ -958,7 +960,7 @@ namespace RobocopyUI
             catch (Exception ex) { return (0, ex.Message); }
         }
 
-        private static string SafeFull(string p) { try { return Path.GetFullPath(p); } catch { return p; } }
+        private static string SafeFull(string p) { try { return Path.GetFullPath(p); } catch (Exception dx) { Diag.Ignored(dx); return p; } }
 
         /// <summary>Ein Pfad mit Laufwerksbuchstaben, der ein Netzlaufwerk ist – in geplanten Aufgaben oft nicht verbunden.</summary>
         public static bool IsMappedNetworkDrive(string path)
@@ -968,7 +970,7 @@ namespace RobocopyUI
                 if (path == null || path.Length < 2 || path[1] != ':') return false;
                 return new DriveInfo(path.Substring(0, 2)).DriveType == DriveType.Network;
             }
-            catch { return false; }
+            catch (Exception dx) { Diag.Ignored(dx); return false; }
         }
     }
 
@@ -990,7 +992,7 @@ namespace RobocopyUI
                 q.Profiles = (q.Profiles ?? new List<string>()).Select(AppPaths.Fix).ToList();
                 return q;
             }
-            catch { return new QueueFile(); }
+            catch (Exception dx) { Diag.Ignored(dx); return new QueueFile(); }
         }
 
         public void Save(string path)

@@ -36,7 +36,7 @@ namespace RobocopyUI
                 try { if (CfGetSyncRootInfoByPath(probe, 0, buf, 64, out int _) == 0) return "Cloud-Abgleich"; }
                 finally { Marshal.FreeHGlobal(buf); }
             }
-            catch { }      // ältere Windows-Version ohne cldapi.dll, ungültiger Pfad …
+            catch (Exception dx) { Diag.Ignored(dx); }      // ältere Windows-Version ohne cldapi.dll, ungültiger Pfad …
             return null;
         }
 
@@ -63,7 +63,7 @@ namespace RobocopyUI
                             }
                     }
                 }
-                catch { }
+                catch (Exception dx) { Diag.Ignored(dx); }
             }
             FromRegistry(@"Software\Microsoft\OneDrive\Accounts", "UserFolder");
             FromRegistry(@"Software\SyncEngines\Providers\OneDrive", "MountPoint");     // auch synchronisierte SharePoint-Bibliotheken
@@ -194,7 +194,7 @@ namespace RobocopyUI
         public static void Refresh(string path)
         {
             if (Test || Environment.OSVersion.Platform != PlatformID.Win32NT) return;
-            try { SHChangeNotify(0x00002000, 0x0005, path.TrimEnd('\\', '/'), IntPtr.Zero); } catch { }      // SHCNE_UPDATEITEM, SHCNF_PATHW
+            try { SHChangeNotify(0x00002000, 0x0005, path.TrimEnd('\\', '/'), IntPtr.Zero); } catch (Exception dx) { Diag.Ignored(dx); }      // SHCNE_UPDATEITEM, SHCNF_PATHW
         }
 
         /// <summary>Merkt sich vor einer Datumsänderung, ob ein Ordner synchronisiert war, und stellt das danach wieder her.</summary>
@@ -248,7 +248,7 @@ namespace RobocopyUI
                 }
                 return true;
             }
-            catch { return false; }
+            catch (Exception dx) { Diag.Ignored(dx); return false; }
         }
 
         /// <summary>Alle Ordner unter „root“ (einschließlich root), tiefste zuerst. Nur-online-Ordner werden nicht geöffnet.</summary>
@@ -288,6 +288,98 @@ namespace RobocopyUI
     }
 
     // =========================================================================
+    //  WebDAV-Laufwerke: Windows (Dienst „WebClient“) begrenzt dort die Dateigröße – größere Dateien scheitern mit Fehler 223
+    // =========================================================================
+    public static class WebDav
+    {
+        public const long DefaultLimit = 50000000;           // Vorgabe von Windows: 50 MB
+        public const long MaxLimit = 4294967295;             // mehr lässt der Dienst nicht zu (4 GB)
+
+        /// <summary>true für Pfade, die Windows über WebDAV anspricht: „\\server@SSL\DavWWWRoot\…“, „\\server@8080\…“.</summary>
+        public static bool IsDavUnc(string unc)
+        {
+            if (Regex.IsMatch(unc ?? "", @"^https?://", RegexOptions.IgnoreCase)) return true;     // „net use Z: https://…“
+            var m = Regex.Match(unc ?? "", @"^\\\\([^\\/]+)([\\/]([^\\/]+))?");
+            if (!m.Success) return false;
+            string host = m.Groups[1].Value, share = m.Groups[3].Value;
+            return host.IndexOf("@SSL", StringComparison.OrdinalIgnoreCase) >= 0 || Regex.IsMatch(host, @"@\d+$")
+                || share.Equals("DavWWWRoot", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>Wie <see cref="IsDavUnc"/>, löst aber vorher den Laufwerksbuchstaben auf (Z: → \\server@SSL\DavWWWRoot).</summary>
+        public static bool IsDav(string path)
+        {
+            try
+            {
+                string unc = NetShare.ToUnc(path);
+                if (IsDavUnc(unc)) return true;
+                // Ist Port 445 gesperrt, verbindet Windows „\\Server\Freigabe“ stillschweigend über WebDAV – am Pfad ist das nicht
+                // zu sehen, nur am Netzwerkanbieter der Verbindung.
+                return unc.StartsWith("\\\\") && IsDavProvider(NetShare.ProviderOf(unc), ProviderName());
+            }
+            catch (Exception dx) { Diag.Ignored(dx); return false; }
+        }
+
+        /// <summary>Name, unter dem Windows den WebDAV-Anbieter führt (Dienst „WebClient“).</summary>
+        public static string ProviderName()
+        {
+            try
+            {
+                using (var key = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\WebClient\NetworkProvider"))
+                    return key?.GetValue("Name") as string;
+            }
+            catch (Exception dx) { Diag.Ignored(dx); return null; }
+        }
+
+        /// <summary>Gehört die Verbindung dem WebDAV-Anbieter? davName = sein Name auf diesem Computer (Registry), sonst der übliche.</summary>
+        public static bool IsDavProvider(string provider, string davName)
+        {
+            if (string.IsNullOrWhiteSpace(provider)) return false;
+            provider = provider.Trim();
+            return (!string.IsNullOrWhiteSpace(davName) && provider.Equals(davName.Trim(), StringComparison.OrdinalIgnoreCase))
+                || provider.Equals("Web Client Network", StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static string ConnectedNote(string server) =>
+            $"Achtung: Die Verbindung läuft über WebDAV, nicht über SMB – Port 445 zu {server} ist von diesem Computer aus offenbar nicht erreichbar, Windows ist deshalb auf WebDAV ausgewichen. " +
+            $"Darüber kopiert Windows langsam und nur Dateien bis {Fmt.Bytes(Limit())} (höchstens 4 GB); größere scheitern mit Fehler 223.";
+
+        /// <summary>Grenze aus der Registry (FileSizeLimitInBytes), sonst die Vorgabe von Windows.</summary>
+        public static long Limit()
+        {
+            try
+            {
+                using (var key = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\WebClient\Parameters"))
+                    return LimitFrom(key?.GetValue("FileSizeLimitInBytes"));
+            }
+            catch (Exception dx) { Diag.Ignored(dx); return DefaultLimit; }
+        }
+
+        /// <summary>Der Wert ist ein DWORD – .NET liefert ihn als int, ab 2 GB also negativ.</summary>
+        public static long LimitFrom(object value)
+        {
+            long v = value is int i ? (uint)i : value is long l ? l : 0;
+            return v <= 0 ? DefaultLimit : Math.Min(v, MaxLimit);
+        }
+
+        /// <summary>Analyse nur der Dateien über der Grenze: wie die normale Analyse, mit /MIN.</summary>
+        public static List<string> OversizeArgs(Settings s, long limit)
+        {
+            var a = Robo.BuildScanArgs(s);
+            long min = limit + 1;
+            foreach (var x in a)
+                if (x.StartsWith("/MIN:", StringComparison.OrdinalIgnoreCase) && long.TryParse(x.Substring(5), out long own)) min = Math.Max(min, own);
+            a.RemoveAll(x => x.StartsWith("/MIN:", StringComparison.OrdinalIgnoreCase));
+            a.Add("/MIN:" + min);
+            return a;
+        }
+
+        public static string Advice(long limit) =>
+            $"Windows begrenzt bei WebDAV-Laufwerken die Dateigröße – hier auf {Fmt.Bytes(limit)} (Dienst „WebClient“, Wert FileSizeLimitInBytes, höchstens 4 GB). " +
+            "Größere Dateien scheitern mit Fehler 223, auch nach Wiederholungen. Empfehlung: die Freigabe über SMB verbinden (\\\\Server\\Freigabe) statt über WebDAV.";
+    }
+
+    // =========================================================================
     //  Anmeldung an Netzwerkfreigaben (neu in 1.4)
     // =========================================================================
     public static class NetShare
@@ -317,7 +409,7 @@ namespace RobocopyUI
                 string rest = m.Groups[2].Value.TrimStart('\\');
                 return sb.ToString().TrimEnd('\\') + (rest.Length > 0 ? "\\" + rest : "");
             }
-            catch { return p; }      // z. B. kein Windows
+            catch (Exception dx) { Diag.Ignored(dx); return p; }      // z. B. kein Windows
         }
 
         // ---------------------------------------------------------------------
@@ -373,7 +465,7 @@ namespace RobocopyUI
                     }
                 }
             }
-            catch { }
+            catch (Exception dx) { Diag.Ignored(dx); }
             return list.OrderBy(d => d.Letter).ToList();
         }
 
@@ -383,7 +475,7 @@ namespace RobocopyUI
             var have = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             if (TestMode) lock (testConnected) have.UnionWith(testConnected);
             else
-                try { foreach (var d in Environment.GetLogicalDrives()) if (d.Length >= 2) have.Add(d.Substring(0, 2)); } catch { }
+                try { foreach (var d in Environment.GetLogicalDrives()) if (d.Length >= 2) have.Add(d.Substring(0, 2)); } catch (Exception dx) { Diag.Ignored(dx); }
             return RememberedDrives().Where(d => !have.Contains(d.Letter)).ToList();
         }
 
@@ -425,7 +517,7 @@ namespace RobocopyUI
                     if (k != null) return k;
                 }
             }
-            catch { }
+            catch (Exception dx) { Diag.Ignored(dx); }
             return Registry.CurrentUser.OpenSubKey("Network");
         }
 
@@ -465,6 +557,152 @@ namespace RobocopyUI
         {
             try { return WNetAddConnection2(new NETRESOURCE { lpRemoteName = share }, password, string.IsNullOrWhiteSpace(user) ? null : user.Trim(), 0); }
             catch (Exception) { return -1; }    // z. B. nicht unter Windows
+        }
+
+        /// <summary>Ist der Server über SMB (TCP 445) erreichbar? null = nicht feststellbar (Name nicht auflösbar o. ä.).</summary>
+        public static bool? SmbReachable(string server, int timeoutMs = 3000)
+        {
+            if (TestMode || string.IsNullOrWhiteSpace(server)) return null;
+            try
+            {
+                using (var c = new System.Net.Sockets.TcpClient())
+                {
+                    var ar = c.BeginConnect(server, 445, null, null);
+                    if (!ar.AsyncWaitHandle.WaitOne(timeoutMs)) return false;
+                    c.EndConnect(ar);
+                    return true;
+                }
+            }
+            catch (System.Net.Sockets.SocketException ex)
+            {
+                return ex.SocketErrorCode == System.Net.Sockets.SocketError.HostNotFound || ex.SocketErrorCode == System.Net.Sockets.SocketError.NoData ? (bool?)null : false;
+            }
+            catch (Exception dx) { Diag.Ignored(dx); return null; }
+        }
+
+        /// <summary>Fehler beim Verbinden prüfen (Port 445, belegter Laufwerksbuchstabe) und so erklären, dass klar ist, woran es liegt.</summary>
+        public static string Diagnose(int code, string share, string letter)
+        {
+            if (code != 53 && code != 67 && code != 85 && code != 1202) return ErrorText(code);
+            string server = Regex.Match(share ?? "", @"^\\\\([^\\/]+)").Groups[1].Value;
+            string letterTarget = null;
+            if (!string.IsNullOrEmpty(letter))
+                try { string u = ToUnc(letter + "\\"); if (u.StartsWith("\\\\")) letterTarget = u.TrimEnd('\\'); } catch (Exception dx) { Diag.Ignored(dx); }
+            return Explain(code, share, letter, code == 53 || code == 67 ? SmbReachable(server) : null, letterTarget);
+        }
+
+        /// <summary>Text zu <see cref="Diagnose"/> – ohne Netzwerkzugriff, damit er sich prüfen lässt.</summary>
+        public static string Explain(int code, string share, string letter, bool? smbOpen, string letterTarget)
+        {
+            var m = Regex.Match(share ?? "", @"^\\\\([^\\/]+)[\\/]*([^\\/]*)");
+            string server = m.Groups[1].Value, name = m.Groups[2].Value;
+            bool storageBox = server.EndsWith(".your-storagebox.de", StringComparison.OrdinalIgnoreCase);
+            var lines = new List<string>();
+            if ((code == 53 || code == 67) && smbOpen == false)
+            {
+                lines.Add($"Der Server {server} ist über SMB (Port 445) nicht erreichbar.");
+                lines.Add("");
+                lines.Add("Mögliche Ursachen:");
+                lines.Add(storageBox
+                    ? "• SMB ist bei der Storage Box nicht eingeschaltet – in der Hetzner-Verwaltung der Storage Box „Samba-Unterstützung“ aktivieren."
+                    : "• SMB ist auf dem Server oder beim Anbieter nicht eingeschaltet.");
+                lines.Add("• Der Internetanschluss, der Router oder eine Firewall sperrt Port 445 – viele Anbieter lassen SMB ins Internet nicht zu.");
+                if (code == 67) { lines.Add(""); lines.Add("Windows meldet dabei „Freigabe nicht gefunden“ (Fehler 67), weil es ersatzweise WebDAV versucht hat."); }
+            }
+            else if (code == 67)
+            {
+                lines.Add(smbOpen == true
+                    ? $"Der Server {server} antwortet über SMB, kennt aber keine Freigabe „{name}“. Bitte den Namen der Freigabe prüfen."
+                    : $"Die Freigabe „{name}“ gibt es auf dem Server {server} nicht. Bitte den Namen prüfen.");
+                if (storageBox) { lines.Add(""); lines.Add("Hetzner Storage Box: Die Freigabe des Hauptkontos heißt „backup“, die eines Unterkontos wie dessen Benutzername (z. B. u12345-sub1)."); }
+            }
+            else lines.Add(ErrorText(code));
+            if (!string.IsNullOrEmpty(letterTarget) && !string.Equals(letterTarget, (share ?? "").TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+            {
+                lines.Add("");
+                lines.Add(WebDav.IsDavUnc(letterTarget)
+                    ? $"Laufwerk {letter} ist bereits über WebDAV verbunden ({letterTarget}). Diese Verbindung zuerst trennen oder im Profil einen anderen Buchstaben wählen."
+                    : $"Laufwerk {letter} ist bereits belegt ({letterTarget}). Diese Verbindung zuerst trennen oder im Profil einen anderen Buchstaben wählen.");
+            }
+            return string.Join("\n", lines);
+        }
+
+        [DllImport("mpr.dll", CharSet = CharSet.Unicode)]
+        private static extern int WNetGetResourceInformation(NETRESOURCE res, IntPtr buffer, ref int size, out IntPtr system);
+
+        [DllImport("mpr.dll", CharSet = CharSet.Unicode)]
+        private static extern int WNetOpenEnum(int scope, int type, int usage, IntPtr res, out IntPtr handle);
+        [DllImport("mpr.dll", CharSet = CharSet.Unicode)]
+        private static extern int WNetEnumResource(IntPtr handle, ref int count, IntPtr buffer, ref int size);
+        [DllImport("mpr.dll")]
+        private static extern int WNetCloseEnum(IntPtr handle);
+
+        /// <summary>Bestehende Verbindungen dieser Sitzung mit ihrem Anbieter (Laufwerk kann leer sein).</summary>
+        private static List<(string Local, string Remote, string Provider)> Connections()
+        {
+            var list = new List<(string, string, string)>();
+            if (WNetOpenEnum(1, 1, 0, IntPtr.Zero, out IntPtr h) != 0) return list;      // RESOURCE_CONNECTED, RESOURCETYPE_DISK
+            IntPtr buf = Marshal.AllocHGlobal(32768);
+            try
+            {
+                int item = Marshal.SizeOf(typeof(NETRESOURCE));
+                for (int round = 0; round < 64; round++)
+                {
+                    int count = -1, size = 32768;
+                    if (WNetEnumResource(h, ref count, buf, ref size) != 0 || count <= 0) break;
+                    for (int i = 0; i < count; i++)
+                    {
+                        var r = (NETRESOURCE)Marshal.PtrToStructure(IntPtr.Add(buf, i * item), typeof(NETRESOURCE));
+                        list.Add((r.lpLocalName ?? "", (r.lpRemoteName ?? "").TrimEnd('\\'), r.lpProvider ?? ""));
+                    }
+                }
+            }
+            finally { Marshal.FreeHGlobal(buf); WNetCloseEnum(h); }
+            return list;
+        }
+
+        /// <summary>Anbieter aus der Liste der Verbindungen: die Verbindung, unter der der Pfad liegt (längste Übereinstimmung).</summary>
+        public static string ProviderFrom(IEnumerable<(string Local, string Remote, string Provider)> connections, string unc)
+        {
+            string p = (unc ?? "").TrimEnd('\\'), best = null;
+            int len = -1;
+            foreach (var c in connections)
+            {
+                if (c.Remote.Length <= len || c.Remote.Length == 0) continue;
+                if (p.Equals(c.Remote, StringComparison.OrdinalIgnoreCase) || p.StartsWith(c.Remote + "\\", StringComparison.OrdinalIgnoreCase))
+                { best = c.Provider; len = c.Remote.Length; }
+            }
+            return best;
+        }
+
+        /// <summary>Netzwerkanbieter einer Freigabe, z. B. „Microsoft Windows Network“ (SMB) oder „Web Client Network“ (WebDAV); null = unbekannt.</summary>
+        public static string ProviderOf(string unc)
+        {
+            if (TestMode) return null;
+            try
+            {
+                string known = ProviderFrom(Connections(), unc);
+                if (!string.IsNullOrEmpty(known)) return known;
+            }
+            catch (Exception dx) { Diag.Ignored(dx); }
+            IntPtr buf = IntPtr.Zero;
+            try
+            {
+                int size = 4096;
+                buf = Marshal.AllocHGlobal(size);
+                var res = new NETRESOURCE { dwType = 0, lpRemoteName = (unc ?? "").TrimEnd('\\') };
+                int rc = WNetGetResourceInformation(res, buf, ref size, out _);
+                if (rc == 234)      // ERROR_MORE_DATA
+                {
+                    Marshal.FreeHGlobal(buf);
+                    buf = Marshal.AllocHGlobal(size);
+                    rc = WNetGetResourceInformation(res, buf, ref size, out _);
+                }
+                if (rc != 0) return null;
+                return ((NETRESOURCE)Marshal.PtrToStructure(buf, typeof(NETRESOURCE))).lpProvider;
+            }
+            catch (Exception dx) { Diag.Ignored(dx); return null; }      // z. B. kein Windows
+            finally { if (buf != IntPtr.Zero) Marshal.FreeHGlobal(buf); }
         }
 
         public static string ErrorText(int code)
@@ -556,7 +794,7 @@ namespace RobocopyUI
                 using var k = Registry.CurrentUser.OpenSubKey(Keys[0].key + @"\command");
                 return k?.GetValue("") as string;
             }
-            catch { return null; }
+            catch (Exception dx) { Diag.Ignored(dx); return null; }
         }
 
         public static bool IsInstalled => Installed() != null;
@@ -579,7 +817,7 @@ namespace RobocopyUI
         public static void Uninstall()
         {
             foreach (var (key, _) in Keys)
-                try { Registry.CurrentUser.DeleteSubKeyTree(key, false); } catch { }
+                try { Registry.CurrentUser.DeleteSubKeyTree(key, false); } catch (Exception dx) { Diag.Ignored(dx); }
             RemoveLegacy();
         }
 
@@ -596,7 +834,7 @@ namespace RobocopyUI
                     Registry.CurrentUser.DeleteSubKeyTree(old, false);
                     any = true;
                 }
-                catch { }
+                catch (Exception dx) { Diag.Ignored(dx); }
             }
             return any;
         }

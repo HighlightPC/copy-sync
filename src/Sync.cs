@@ -112,13 +112,13 @@ namespace RobocopyUI
         private static string Key(string p)
         {
             string n = Robo.NormalizePath(p);
-            try { n = NetShare.ToUnc(n) ?? n; } catch { }
+            try { n = NetShare.ToUnc(n) ?? n; } catch (Exception dx) { Diag.Ignored(dx); }
             return n.TrimEnd('\\', '/').ToUpperInvariant();
         }
 
-        public static bool Exists(string a, string b) { try { return File.Exists(FileFor(a, b)); } catch { return false; } }
+        public static bool Exists(string a, string b) { try { return File.Exists(FileFor(a, b)); } catch (Exception dx) { Diag.Ignored(dx); return false; } }
 
-        public static void Forget(string a, string b) { try { File.Delete(FileFor(a, b)); } catch { } }
+        public static void Forget(string a, string b) { try { File.Delete(FileFor(a, b)); } catch (Exception dx) { Diag.Ignored(dx); } }
 
         /// <summary>Gemerkter Stand oder null (erster Lauf, Datei unlesbar).</summary>
         public static SyncScan Load(string a, string b)
@@ -146,7 +146,7 @@ namespace RobocopyUI
                 }
                 return st;
             }
-            catch { return null; }
+            catch (Exception dx) { Diag.Ignored(dx); return null; }
         }
 
         public static bool Save(string a, string b, SyncScan st)
@@ -167,7 +167,7 @@ namespace RobocopyUI
                 File.Move(tmp, f);
                 return true;
             }
-            catch { return false; }
+            catch (Exception dx) { Diag.Ignored(dx); return false; }
         }
 
         /// <summary>Gleich groß und gleich alt (2 Sekunden Toleranz für FAT/NAS; mit /DST auch genau eine Stunde Abweichung).</summary>
@@ -308,7 +308,7 @@ namespace RobocopyUI
                     string p = Robo.JoinRel(root, d);
                     if (Directory.Exists(p) && !Directory.EnumerateFileSystemEntries(p).Any()) Directory.Delete(p, false);
                 }
-                catch { }
+                catch (Exception dx) { Diag.Ignored(dx); }
             }
             return (done, failed, msgs);
         }
@@ -396,7 +396,7 @@ namespace RobocopyUI
                 if (di.DriveType != DriveType.Fixed && di.DriveType != DriveType.Removable)
                     return "Die Quelle liegt nicht auf einem lokalen Laufwerk – Schattenkopien gibt es nur dort.";
             }
-            catch { return "Das Laufwerk der Quelle ließ sich nicht bestimmen."; }
+            catch (Exception dx) { Diag.Ignored(dx); return "Das Laufwerk der Quelle ließ sich nicht bestimmen."; }
             if (!Robo.IsAdmin()) return "Das Programm läuft nicht als Administrator (Menü Datei › Als Administrator neu starten; bei Aufgaben: „Mit höchsten Rechten ausführen“).";
             return null;
         }
@@ -421,7 +421,7 @@ namespace RobocopyUI
                     Remember(sc.Id, true);
                 }
                 sc.Link = Path.Combine(Path.GetTempPath(), "HPC-CopySync-VSS-" + sc.Id.Trim('{', '}').Substring(0, 8));
-                try { if (Directory.Exists(sc.Link)) Directory.Delete(sc.Link, false); } catch { }
+                try { if (Directory.Exists(sc.Link)) Directory.Delete(sc.Link, false); } catch (Exception dx) { Diag.Ignored(dx); }
                 if (Simulated)
                 {
                     using (var p = Process.Start(new ProcessStartInfo("ln", "-s \"" + device + "\" \"" + sc.Link + "\"") { UseShellExecute = false })) p.WaitForExit();
@@ -446,15 +446,15 @@ namespace RobocopyUI
             {
                 if (Link.Length > 0)
                 {
-                    if (Simulated) { try { File.Delete(Link); } catch { } }
+                    if (Simulated) { try { File.Delete(Link); } catch (Exception dx) { Diag.Ignored(dx); } }
                     if (Directory.Exists(Link)) Directory.Delete(Link, false);     // entfernt nur die Verknüpfung
                 }
             }
-            catch { }
+            catch (Exception dx) { Diag.Ignored(dx); }
             Link = "";
             if (Id.Length > 0 && !Simulated)
             {
-                try { WmiDelete(Id); Remember(Id, false); } catch { }
+                try { WmiDelete(Id); Remember(Id, false); } catch (Exception dx) { Diag.Ignored(dx); }
             }
             Id = "";
         }
@@ -468,11 +468,11 @@ namespace RobocopyUI
                 if (Simulated || !File.Exists(Leftovers)) return 0;
                 foreach (var id in File.ReadAllLines(Leftovers).Select(x => x.Trim()).Where(x => x.Length > 0).Distinct().ToList())
                 {
-                    try { WmiDelete(id); n++; } catch { }
+                    try { WmiDelete(id); n++; } catch (Exception dx) { Diag.Ignored(dx); }
                     Remember(id, false);
                 }
             }
-            catch { }
+            catch (Exception dx) { Diag.Ignored(dx); }
             return n;
         }
 
@@ -486,7 +486,7 @@ namespace RobocopyUI
                 if (ids.Count == 0) File.Delete(Leftovers);
                 else { Directory.CreateDirectory(AppPaths.Data); File.WriteAllLines(Leftovers, ids); }
             }
-            catch { }
+            catch (Exception dx) { Diag.Ignored(dx); }
         }
 
         private static string CreateError(uint rc)
@@ -526,7 +526,7 @@ namespace RobocopyUI
                     using (o) device = Convert.ToString(o["DeviceObject"]);
             if (string.IsNullOrEmpty(device))
             {
-                try { WmiDelete(id); } catch { }
+                try { WmiDelete(id); } catch (Exception dx) { Diag.Ignored(dx); }
                 throw new InvalidOperationException("Die Schattenkopie wurde angelegt, ist aber nicht auffindbar");
             }
             return id;
@@ -595,7 +595,7 @@ namespace RobocopyUI
 
         public void Dispose()
         {
-            foreach (var w in watchers) { try { w.EnableRaisingEvents = false; w.Dispose(); } catch { } }
+            foreach (var w in watchers) { try { w.EnableRaisingEvents = false; w.Dispose(); } catch (Exception dx) { Diag.Ignored(dx); } }
             watchers.Clear();
         }
     }

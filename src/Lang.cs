@@ -34,7 +34,7 @@ namespace RobocopyUI
         {
             get
             {
-                if (Active) try { return System.Globalization.CultureInfo.GetCultureInfo(Code); } catch { }
+                if (Active) try { return System.Globalization.CultureInfo.GetCultureInfo(Code); } catch (Exception dx) { Diag.Ignored(dx); }
                 return System.Globalization.CultureInfo.GetCultureInfo("de-DE");
             }
         }
@@ -191,7 +191,7 @@ namespace RobocopyUI
                 foreach (Form f in Application.OpenForms.Cast<Form>().ToList()) Walk(f);
                 if (sb.Length > 0) File.AppendAllText(file, sb.ToString(), Encoding.UTF8);
             }
-            catch { }
+            catch (Exception dx) { Diag.Ignored(dx); }
         }
 
         /// <summary>Eingesetzter Wert: selbst ein bekannter Text („Dateien“) oder „12 Dateien“.</summary>
@@ -231,15 +231,15 @@ namespace RobocopyUI
             }
             var asm = Assembly.GetExecutingAssembly();
             foreach (string res in asm.GetManifestResourceNames().Where(n => n.EndsWith(".lang.json", StringComparison.OrdinalIgnoreCase)))
-                try { using var st = asm.GetManifestResourceStream(res); Add(Head(new StreamReader(st, Encoding.UTF8).ReadToEnd(), null, res)); } catch { }
+                try { using var st = asm.GetManifestResourceStream(res); Add(Head(new StreamReader(st, Encoding.UTF8).ReadToEnd(), null, res)); } catch (Exception dx) { Diag.Ignored(dx); }
             foreach (string dir in new[] { ExeDir, UserDir })
                 try
                 {
                     if (!Directory.Exists(dir)) continue;
                     foreach (string f in Directory.GetFiles(dir, "*.lang.json"))
-                        try { Add(Head(File.ReadAllText(f, Encoding.UTF8), f, null)); } catch { }
+                        try { Add(Head(File.ReadAllText(f, Encoding.UTF8), f, null)); } catch (Exception dx) { Diag.Ignored(dx); }
                 }
-                catch { }
+                catch (Exception dx) { Diag.Ignored(dx); }
             return list;
         }
 

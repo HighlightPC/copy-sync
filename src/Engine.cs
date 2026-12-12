@@ -113,6 +113,17 @@ namespace RobocopyUI
         public bool LinesBeforeCopy;
         /// <summary>Zeichen, die robocopy ausgegeben hat – sie stecken mit in den Schreib-Bytes des Prozesses.</summary>
         public long OutputChars;
+        /// <summary>Dateien, die robocopy nach allen Wiederholungen nicht kopieren konnte (nur ohne /MT erkennbar).</summary>
+        public long FailedFiles;
+
+        // Wiederholungen: robocopy beginnt eine Datei nach einem Fehler von vorn. Was der gescheiterte Versuch
+        // schon geschrieben hatte, steckt in den Schreib-Bytes des Prozesses und darf nicht als Fortschritt zählen.
+        private bool curError;         // laufende Datei hatte einen Fehler und ist seither nicht bei 100 % angekommen
+        private bool sawPercent;       // robocopy gibt Prozentzeilen aus (ohne /NP) – nur dann ist „fertig“ erkennbar
+        private bool retryReset;       // beim nächsten Abruf die verlorenen Bytes neu bestimmen
+        private long rawWritten = -1;  // zuletzt gelesene Schreib-Bytes des Prozesses
+        private long wasted;           // Bytes gescheiterter Versuche
+        private long shown;            // höchster angezeigter Stand – die Anzeige läuft nie rückwärts
 
         /// <summary>Fortschrittszeile von robocopy innerhalb einer Datei („ 12.5%“) – nur ohne /NP und ohne /MT.</summary>
         public static bool IsProgressLine(string line) => line != null && PctRx.IsMatch(line);
@@ -134,7 +145,12 @@ namespace RobocopyUI
             {
                 if (double.TryParse(pm.Groups[1].Value.Replace(',', '.'), System.Globalization.NumberStyles.Float,
                                     System.Globalization.CultureInfo.InvariantCulture, out double pct))
-                    lock (sync) curPct = Math.Max(0, Math.Min(100, pct));
+                    lock (sync)
+                    {
+                        curPct = Math.Max(0, Math.Min(100, pct));
+                        sawPercent = true;
+                        if (curPct >= 100) curError = false;    // (wieder) vollständig kopiert
+                    }
                 return;
             }
             lock (sync)
@@ -142,12 +158,22 @@ namespace RobocopyUI
                 tail.Enqueue(line);
                 if (tail.Count > 60) tail.Dequeue();
 
-                if (ErrorRx.IsMatch(line)) { ErrorLines++; if (Errors.Count < 200) Errors.Add(line.Trim()); return; }
+                if (ErrorRx.IsMatch(line))
+                {
+                    ErrorLines++;
+                    if (Errors.Count < 200) Errors.Add(line.Trim());
+                    // Fehler mitten in einer Datei (ohne /MT): Sie beginnt beim nächsten Versuch von vorn
+                    if (LinesBeforeCopy && curSize > 0 && curPct < 100) { curError = true; curPct = -1; }
+                    if (!LinesBeforeCopy) DropFailedAttempt(line);
+                    retryReset = true;
+                    return;
+                }
                 if (line.IndexOf('\t') < 0) return;
 
                 var parts = line.Split('\t').Select(p => p.Trim()).Where(p => p.Length > 0).ToArray();
                 if (parts.Length < 2) return;
-                string last = parts[parts.Length - 1];
+                // Mit /MT hängt robocopy bei einem neuen Versuch „ Wiederholung...“ an die Dateizeile – das gehört nicht zum Namen
+                string last = RetrySuffix.Replace(parts[parts.Length - 1], "");
 
                 // Ordnerzeile:  "<Klasse> <Anzahl>\t<Pfad>\"
                 if (last.EndsWith("\\") || last.EndsWith("/"))
@@ -160,6 +186,7 @@ namespace RobocopyUI
                 long size = RoboSummary.ParseSize(parts[parts.Length - 2]);
                 if (parts[0].IndexOf("EXTRA", StringComparison.OrdinalIgnoreCase) >= 0) { Extras++; return; }
 
+                DropFailedFile();
                 DoneFiles++;
                 DoneBytes += size;
                 curSize = size; curPct = -1;
@@ -168,6 +195,37 @@ namespace RobocopyUI
                 if (rel != null && Copied.Count < 2_000_000) Copied.Add(new CopiedFile { Rel = rel, Size = size });
             }
         }
+
+        private static readonly Regex RetrySuffix = new Regex(@"\s+(Wiederholung|Retrying)\s*\.\.\.\s*$", RegexOptions.IgnoreCase);
+
+        /// <summary>
+        /// Mit /MT nennt robocopy eine Datei bei jedem Versuch erneut und meldet danach den Fehler. Der gescheiterte Versuch
+        /// kommt wieder aus der Zählung – sonst stünde eine Datei bei drei Wiederholungen viermal in der Liste der kopierten Dateien.
+        /// Gelingt ein späterer Versuch, zählt dessen Zeile.
+        /// </summary>
+        private void DropFailedAttempt(string errorLine)
+        {
+            var err = FailureCollector.ParseErrorLine(errorLine);
+            if (err == null || err.IsDir || err.Path.Length == 0) return;
+            string rel = RelativeToSource(err.Path);
+            if (rel == null) return;
+            for (int i = Copied.Count - 1, seen = 0; i >= 0 && seen < 4096; i--, seen++)
+            {
+                if (!string.Equals(Copied[i].Rel, rel, StringComparison.OrdinalIgnoreCase)) continue;
+                DoneFiles = Math.Max(0, DoneFiles - 1);
+                DoneBytes = Math.Max(0, DoneBytes - Copied[i].Size);
+                Copied.RemoveAt(i);
+                return;
+            }
+        }
+
+        /// <summary>
+        /// robocopy meldet Dateien, die es nur im Ziel gibt, in jedem Modus als „*EXTRA“. Gelöscht werden sie nur beim
+        /// Synchronisieren (/MIR, /PURGE) – beim Kopieren bleiben sie unangetastet, und so muss es auch dastehen.
+        /// </summary>
+        public static string ExtrasText(long extras, bool purges, bool dryRun) =>
+            !purges ? $"{extras:N0} nur im Ziel vorhanden (bleiben erhalten)"
+            : dryRun ? $"{extras:N0} würden gelöscht" : $"{extras:N0} im Ziel gelöscht";
 
         private static bool IsRooted(string p) => p.StartsWith("\\\\") || (p.Length > 2 && p[1] == ':');
 
@@ -197,23 +255,119 @@ namespace RobocopyUI
             return "  " + string.Join("  ", parts);
         }
 
+        /// <summary>
+        /// Die vorige Datei ist nach allen Wiederholungen gescheitert (Fehler, danach keine 100 % mehr):
+        /// Sie war beim Nennen schon mitgezählt und kommt wieder heraus. Ohne Prozentzeilen (/NP) nicht erkennbar.
+        /// </summary>
+        private void DropFailedFile()
+        {
+            if (!curError || !sawPercent || !LinesBeforeCopy) { curError = false; return; }
+            DoneFiles = Math.Max(0, DoneFiles - 1);
+            DoneBytes = Math.Max(0, DoneBytes - curSize);
+            FailedFiles++;
+            curError = false; curSize = 0; curPct = -1;
+        }
+
+        /// <summary>Am Ende des Laufs: auch die letzte Datei kann gescheitert sein.</summary>
+        public void Finish() { lock (sync) DropFailedFile(); }
+
         public (long files, long bytes, long extras, long errors) Snapshot()
+        {
+            lock (sync) return (DoneFiles, TrackedBytes(), Extras, ErrorLines);
+        }
+
+        /// <summary>
+        /// Ohne /MT meldet robocopy eine Datei vor dem Kopieren: den noch fehlenden Teil abziehen –
+        /// laut Prozentzeilen, ohne diese (/NP) die ganze Datei. Mit /MT steht die Zeile erst nach dem Kopieren.
+        /// </summary>
+        private long TrackedBytes()
+        {
+            long open = !LinesBeforeCopy ? 0 : curPct >= 0 ? (long)(curSize * (100 - curPct) / 100) : curSize;
+            return Math.Max(0, DoneBytes - open);
+        }
+
+        /// <summary>
+        /// Fortschritt in Bytes für die Anzeige: das Größere aus der Ausgabe von robocopy und den tatsächlich
+        /// geschriebenen Bytes des Prozesses (zeigt den Fortschritt auch innerhalb großer Dateien und mit /MT).
+        /// processWritten = Schreib-Bytes des robocopy-Prozesses (-1 = gerade nicht lesbar, der letzte Wert gilt weiter);
+        /// outputFactor = wie oft jedes ausgegebene Zeichen darin steckt (Fenster 1, plus Protokoll 1 bzw. Unicode 2).
+        /// Nach einem Fehler zählen die Bytes des gescheiterten Versuchs nicht. Der Wert wird nie kleiner.
+        /// </summary>
+        public long Progress(long processWritten, int outputFactor)
         {
             lock (sync)
             {
-                // Ohne /MT meldet robocopy eine Datei vor dem Kopieren: den noch fehlenden Teil abziehen –
-                // laut Prozentzeilen, ohne diese (/NP) die ganze Datei. Mit /MT steht die Zeile erst nach dem Kopieren.
-                long open = !LinesBeforeCopy ? 0 : curPct >= 0 ? (long)(curSize * (100 - curPct) / 100) : curSize;
-                return (DoneFiles, Math.Max(0, DoneBytes - open), Extras, ErrorLines);
+                long tracked = TrackedBytes();
+                if (processWritten >= 0) rawWritten = processWritten;
+                long live = 0;
+                if (rawWritten > 0)
+                {
+                    long net = Math.Max(0, rawWritten - Interlocked.Read(ref OutputChars) * Math.Max(0, outputFactor));
+                    if (retryReset)
+                    {
+                        // Was bis jetzt sicher fertig ist; alles darüber hinaus gehört zum gescheiterten Versuch.
+                        // Mit /MT sind das nur die gemeldeten Dateien – die Anzeige wartet dann, bis der echte Fortschritt aufholt.
+                        wasted = Math.Max(wasted, net - tracked);
+                        retryReset = false;
+                    }
+                    live = Math.Max(0, net - wasted);
+                }
+                shown = Math.Max(shown, Math.Max(tracked, live));
+                return shown;
             }
         }
 
         public List<CopiedFile> CopiedSnapshot() { lock (sync) return Copied.ToList(); }
+
+        /// <summary>
+        /// Dateien für die Prüfung nach dem Kopieren: jede nur einmal, und ohne die, die robocopy endgültig nicht kopieren konnte –
+        /// die stehen schon als Fehler in der Liste und würden sonst zusätzlich als „fehlt im Ziel“ gemeldet.
+        /// </summary>
+        public static List<CopiedFile> ForVerify(IEnumerable<CopiedFile> copied, IEnumerable<FailedItem> failed, out int skipped)
+        {
+            var bad = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (failed != null) foreach (var f in failed) if (!f.IsDir && !string.IsNullOrEmpty(f.Rel)) bad.Add(f.Rel);
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var list = new List<CopiedFile>();
+            skipped = 0;
+            foreach (var c in copied)
+            {
+                if (bad.Contains(c.Rel)) { if (seen.Add(c.Rel)) skipped++; continue; }
+                if (seen.Add(c.Rel)) list.Add(c);
+            }
+            return list;
+        }
         /// <summary>Nur der Anfang der Liste (für den Bericht) und die Gesamtzahl – die ganze Liste kann danach freigegeben werden.</summary>
         public (List<CopiedFile> head, int count) CopiedHead(int max) { lock (sync) return (Copied.Take(max).ToList(), Math.Max(copiedCount, Copied.Count)); }
         private int copiedCount;
         /// <summary>Dateiliste nach dem Lauf freigeben (bei 500.000 Dateien rund 90 MB).</summary>
         public void ReleaseCopied() { lock (sync) { copiedCount = Math.Max(copiedCount, Copied.Count); Copied.Clear(); Copied.TrimExcess(); } }
+    }
+
+    // =========================================================================
+    //  Zwischenstand einer Analyse (robocopy /L): Ordnerzeilen nennen die Zahl der Dateien im Ordner
+    // =========================================================================
+    public sealed class ScanProgress
+    {
+        private long dirs, files;
+        // „\t                   12\tC:\Quelle\Sub\“ bzw. „\t  Neues Verz.         3\tC:\…\“ – Zahl am Ende der vorletzten Spalte
+        private static readonly Regex CountRx = new Regex(@"(-?\d+)\s*$");
+
+        public (long dirs, long files) Counts => (Interlocked.Read(ref dirs), Interlocked.Read(ref files));
+
+        /// <summary>Zeile auswerten. true = Ordnerzeile (für die Zusammenfassung nicht gebraucht).</summary>
+        public bool Feed(string line)
+        {
+            if (line == null || line.IndexOf('\t') < 0) return false;
+            var parts = line.Split('\t').Select(p => p.Trim()).Where(p => p.Length > 0).ToArray();
+            if (parts.Length != 2 || !(parts[1].EndsWith("\\") || parts[1].EndsWith("/"))) return false;
+            if (parts[0].IndexOf("EXTRA", StringComparison.OrdinalIgnoreCase) >= 0) return true;   // nur im Ziel – nicht durchsucht
+            var m = CountRx.Match(parts[0]);
+            if (!m.Success) return false;
+            Interlocked.Increment(ref dirs);
+            if (long.TryParse(m.Groups[1].Value, out long n) && n > 0) Interlocked.Add(ref files, n);
+            return true;
+        }
     }
 
     // =========================================================================
@@ -328,7 +482,7 @@ namespace RobocopyUI
         {
             if (!IsWindows || p == null) return -1;
             try { return GetProcessIoCounters(p.Handle, out var c) ? (long)Math.Min(c.WriteTransferCount, long.MaxValue) : -1; }
-            catch { return -1; }
+            catch (Exception dx) { Diag.Ignored(dx); return -1; }
         }
 
         public static void Suspend(Process p)

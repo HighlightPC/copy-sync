@@ -43,6 +43,7 @@ namespace RobocopyUI
                 case 87: return "Ungültiger Parameter – Einstellungen prüfen.";
                 case 112: case 39: return "Ziel ist voll – Speicherplatz freigeben.";
                 case 123: return "Name enthält Zeichen, die das Ziel nicht erlaubt.";
+                case 223: return "Datei ist für dieses Laufwerk zu groß – bei WebDAV begrenzt Windows die Dateigröße (meist 50 MB, höchstens 4 GB); über SMB verbinden. Wiederholen hilft nicht.";
                 case 206: return "Pfad zu lang – kürzeren Zielpfad wählen.";
                 case 1314: return "Recht fehlt – Kopierumfang „Daten, Attribute, Zeitstempel“ wählen.";
                 case 1392: case 1393: return "Datei beschädigt – Datenträger prüfen (chkdsk).";
@@ -324,11 +325,11 @@ namespace RobocopyUI
                 try
                 {
                     foreach (var f in Directory.EnumerateFiles(cur))
-                        try { var a = File.GetAttributes(f); if ((a & FileAttributes.ReadOnly) != 0) File.SetAttributes(f, a & ~FileAttributes.ReadOnly); } catch { }
+                        try { var a = File.GetAttributes(f); if ((a & FileAttributes.ReadOnly) != 0) File.SetAttributes(f, a & ~FileAttributes.ReadOnly); } catch (Exception dx) { Diag.Ignored(dx); }
                     foreach (var sub in Directory.EnumerateDirectories(cur))
-                        try { if ((File.GetAttributes(sub) & FileAttributes.ReparsePoint) == 0) stack.Push(sub); } catch { }
+                        try { if ((File.GetAttributes(sub) & FileAttributes.ReparsePoint) == 0) stack.Push(sub); } catch (Exception dx) { Diag.Ignored(dx); }
                 }
-                catch { }
+                catch (Exception dx) { Diag.Ignored(dx); }
             }
             Directory.Delete(d, true);
         }

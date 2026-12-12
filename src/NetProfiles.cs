@@ -45,7 +45,7 @@ namespace RobocopyUI
                 foreach (var p in list) { p.Name ??= ""; p.Share ??= ""; p.Letter ??= ""; p.User ??= ""; }
                 return list.Where(p => p.Name.Length > 0 && NetShare.ShareRoot(p.Share) != null).ToList();
             }
-            catch { return new List<NetProfile>(); }
+            catch (Exception dx) { Diag.Ignored(dx); return new List<NetProfile>(); }
         }
 
         public static void Save(List<NetProfile> profiles)
@@ -151,8 +151,8 @@ namespace RobocopyUI
                 var c = (CREDENTIAL)Marshal.PtrToStructure(ptr, typeof(CREDENTIAL));
                 return c.CredentialBlob == IntPtr.Zero || c.CredentialBlobSize <= 0 ? "" : Marshal.PtrToStringUni(c.CredentialBlob, c.CredentialBlobSize / 2);
             }
-            catch { return null; }
-            finally { if (ptr != IntPtr.Zero) try { CredFree(ptr); } catch { } }
+            catch (Exception dx) { Diag.Ignored(dx); return null; }
+            finally { if (ptr != IntPtr.Zero) try { CredFree(ptr); } catch (Exception dx) { Diag.Ignored(dx); } }
         }
 
         public static bool HasPassword(string name) => ReadPassword(name) != null;
@@ -160,8 +160,8 @@ namespace RobocopyUI
         public static void DeletePassword(string name)
         {
             if (NetShare.TestMode) { lock (testPasswords) testPasswords.Remove(name); return; }
-            try { CredDelete(TargetPrefix + name, Generic, 0); } catch { }
-            try { CredDelete(LegacyPrefix + name, Generic, 0); } catch { }
+            try { CredDelete(TargetPrefix + name, Generic, 0); } catch (Exception dx) { Diag.Ignored(dx); }
+            try { CredDelete(LegacyPrefix + name, Generic, 0); } catch (Exception dx) { Diag.Ignored(dx); }
         }
 
         /// <summary>Besteht die Verbindung? Mit Buchstabe: der Buchstabe zeigt auf diese Freigabe; sonst: die Freigabe ist erreichbar.
@@ -175,7 +175,14 @@ namespace RobocopyUI
                 if (!Directory.Exists(p.Letter + "\\")) return false;
                 return string.Equals(NetShare.ToUnc(p.Letter + "\\").TrimEnd('\\'), p.Share.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
             }
-            catch { return false; }
+            catch (Exception dx) { Diag.Ignored(dx); return false; }
+        }
+
+        /// <summary>Steht die Verbindung des Profils über WebDAV statt über SMB? (Windows weicht darauf aus, wenn Port 445 gesperrt ist.)</summary>
+        public static bool OverWebDav(NetProfile p)
+        {
+            if (NetShare.TestMode) return false;
+            return WebDav.IsDav(p.Letter.Length > 0 ? p.Letter + "\\" : p.Share);
         }
 
         /// <summary>Verbinden – nur für diese Windows-Sitzung, nichts wird dauerhaft in Windows eingetragen. Rückgabe: 0 oder der Windows-Fehler.</summary>
@@ -223,8 +230,8 @@ namespace RobocopyUI
         {
             foreach (var o in all.Where(o => string.Equals(o.Server, p.Server, StringComparison.OrdinalIgnoreCase))) Disconnect(o);
             if (NetShare.TestMode) return;
-            try { WNetCancelConnection2(p.Share, 0, false); } catch { }
-            try { WNetCancelConnection2(@"\\" + p.Server + @"\IPC$", 0, false); } catch { }
+            try { WNetCancelConnection2(p.Share, 0, false); } catch (Exception dx) { Diag.Ignored(dx); }
+            try { WNetCancelConnection2(@"\\" + p.Server + @"\IPC$", 0, false); } catch (Exception dx) { Diag.Ignored(dx); }
         }
     }
 
@@ -238,6 +245,7 @@ namespace RobocopyUI
         private readonly FlatButton bEdit, bConnect, bDisconnect, bDelete;
         private List<NetProfile> profiles;
         private readonly Dictionary<string, bool?> state = new Dictionary<string, bool?>(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> viaDav = new HashSet<string>(StringComparer.OrdinalIgnoreCase);     // verbunden, aber über WebDAV statt SMB
         private readonly Action<string> log;
         private bool working;
 
@@ -331,8 +339,9 @@ namespace RobocopyUI
                 it.SubItems.Add(p.Letter.Length > 0 ? p.Letter : "–");
                 it.SubItems.Add(p.User.Length > 0 ? p.User : L.T("Windows-Anmeldung"));
                 bool? st = state.TryGetValue(p.Name, out var v) ? v : null;
-                it.SubItems.Add(L.T(st == null ? "wird geprüft …" : st == true ? "verbunden" : "nicht verbunden")).ForeColor =
-                    st == null ? Theme.Muted : st == true ? Theme.Success : Theme.Warning;
+                bool dav = st == true && viaDav.Contains(p.Name);
+                it.SubItems.Add(L.T(st == null ? "wird geprüft …" : dav ? "über WebDAV verbunden" : st == true ? "verbunden" : "nicht verbunden")).ForeColor =
+                    st == null ? Theme.Muted : st == true && !dav ? Theme.Success : Theme.Warning;
                 foreach (ListViewItem.ListViewSubItem si in it.SubItems) si.Font = list.Font;
                 if (select != null && string.Equals(p.Name, select, StringComparison.OrdinalIgnoreCase)) sel = list.Items.Count;
                 list.Items.Add(it);
@@ -350,9 +359,10 @@ namespace RobocopyUI
             Fill(select);
             foreach (var p in profiles.ToList())
             {
-                bool ok = await Task.Run(() => NetLogin.IsConnected(p));
+                var (ok, dav) = await Task.Run(() => { bool c = NetLogin.IsConnected(p); return (c, c && NetLogin.OverWebDav(p)); });
                 if (IsDisposed) return;
                 state[p.Name] = ok;
+                if (dav) viaDav.Add(p.Name); else viaDav.Remove(p.Name);
                 Fill(Current()?.Name ?? select);
             }
         }
@@ -373,8 +383,19 @@ namespace RobocopyUI
                 rc = await Task.Run(() => { NetLogin.ReleaseServer(p, all); return NetLogin.Connect(p); });
                 Busy(false);
             }
-            if (rc != 0) Warn($"„{p.Name}“ " + L.T("wurde nicht verbunden:") + "\n\n" + NetShare.ErrorText(rc));
-            else log?.Invoke($">>> Anmeldeprofil „{p.Name}“: verbunden ({Where(p)})");
+            if (rc != 0)
+            {
+                Busy(true);
+                string why = await Task.Run(() => NetShare.Diagnose(rc, p.Share, p.Letter));     // prüft bei Bedarf Port 445
+                Busy(false);
+                Warn($"„{p.Name}“ " + L.T("wurde nicht verbunden:") + "\n\n" + L.T(why));
+            }
+            else
+            {
+                bool dav = await Task.Run(() => NetLogin.OverWebDav(p));
+                log?.Invoke($">>> Anmeldeprofil „{p.Name}“: verbunden ({Where(p)})" + (dav ? " – " + WebDav.ConnectedNote(p.Server) : ""));
+                if (dav) Warn($"„{p.Name}“ " + L.T("ist verbunden – aber über WebDAV, nicht über SMB.") + "\n\n" + L.T(WebDav.ConnectedNote(p.Server)));
+            }
             await Refresh(p.Name);
         }
 

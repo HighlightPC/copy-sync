@@ -106,7 +106,7 @@ namespace RobocopyUI
                 s.CopyTo(ms);
                 return ms.ToArray();
             }
-            catch { return null; }
+            catch (Exception dx) { Diag.Ignored(dx); return null; }
         }
 
         private static string SafeName(string s)
@@ -142,7 +142,7 @@ namespace RobocopyUI
                 File.Copy(tmp, alt, true);
                 return (alt, err + " Ersatzweise als HTML gespeichert.");
             }
-            finally { try { File.Delete(tmp); } catch { } }
+            finally { try { File.Delete(tmp); } catch (Exception dx) { Diag.Ignored(dx); } }
         }
 
         private async void ShowReportDialog()
@@ -171,7 +171,7 @@ namespace RobocopyUI
                 DefaultExt = ext, FileName = name + "." + ext, AddExtension = true, OverwritePrompt = true,
             })
             {
-                try { Directory.CreateDirectory(folder); sfd.InitialDirectory = folder; } catch { }
+                try { Directory.CreateDirectory(folder); sfd.InitialDirectory = folder; } catch (Exception dx) { Diag.Ignored(dx); }
                 if (sfd.ShowDialog(this) != DialogResult.OK) return;
                 file = sfd.FileName;
             }
@@ -184,7 +184,7 @@ namespace RobocopyUI
                 Log(">>> Bericht gespeichert: " + saved);
                 if (note != null) { Log(">>> " + note); Msg(note, MessageBoxIcon.Warning, heading: "Bericht"); }
                 SetStatus("Bericht gespeichert: " + saved, Theme.Success);
-                try { Process.Start(new ProcessStartInfo(saved) { UseShellExecute = true }); } catch { }
+                try { Process.Start(new ProcessStartInfo(saved) { UseShellExecute = true }); } catch (Exception dx) { Diag.Ignored(dx); }
             }
             catch (Exception ex)
             {
@@ -271,13 +271,13 @@ namespace RobocopyUI
             catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
             {
                 SetStatus("Neustart abgebrochen – die Bestätigung wurde abgelehnt.", Theme.Warning);
-                try { File.Delete(file); } catch { }
+                try { File.Delete(file); } catch (Exception dx) { Diag.Ignored(dx); }
                 return;
             }
             catch (Exception ex)
             {
                 Msg("Der Neustart als Administrator ist nicht möglich:\n" + ex.Message, MessageBoxIcon.Warning);
-                try { File.Delete(file); } catch { }
+                try { File.Delete(file); } catch (Exception dx) { Diag.Ignored(dx); }
                 return;
             }
             SaveLast(ReadUi());

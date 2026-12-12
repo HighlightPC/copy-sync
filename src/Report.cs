@@ -361,7 +361,7 @@ footer{max-width:1000px;margin:0 auto;padding:0 36px 30px;display:flex;justify-c
                         using var k = hive.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\" + exe);
                         if (k?.GetValue("") is string p) candidates.Add(p.Trim('"'));
                     }
-                    catch { }
+                    catch (Exception dx) { Diag.Ignored(dx); }
                 }
             }
             foreach (var root in new[] { Environment.GetEnvironmentVariable("ProgramFiles(x86)"), Environment.GetEnvironmentVariable("ProgramFiles") })
@@ -392,7 +392,7 @@ footer{max-width:1000px;margin:0 auto;padding:0 36px 30px;display:flex;justify-c
                 foreach (string mode in new[] { "--headless=new", "--headless=old", "--headless" })
                 {
                     string profile = Path.Combine(work, "p" + mode.Length);
-                    try { if (File.Exists(tmpPdf)) File.Delete(tmpPdf); } catch { }
+                    try { if (File.Exists(tmpPdf)) File.Delete(tmpPdf); } catch (Exception dx) { Diag.Ignored(dx); }
                     var err = new System.Text.StringBuilder();
                     var psi = new ProcessStartInfo(browser,
                         $"{mode} --disable-gpu --no-first-run --no-default-browser-check --disable-extensions --no-sandbox " +
@@ -403,7 +403,7 @@ footer{max-width:1000px;margin:0 auto;padding:0 36px 30px;display:flex;justify-c
                     p.ErrorDataReceived += (s, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) lock (err) { if (err.Length < 600) err.AppendLine(e.Data.Trim()); } };
                     p.OutputDataReceived += (s, e) => { };
                     p.BeginErrorReadLine(); p.BeginOutputReadLine();
-                    if (!p.WaitForExit(timeoutSec * 1000)) { try { p.Kill(); } catch { } detail = "Zeitüberschreitung"; continue; }
+                    if (!p.WaitForExit(timeoutSec * 1000)) { try { p.Kill(); } catch (Exception dx) { Diag.Ignored(dx); } detail = "Zeitüberschreitung"; continue; }
                     // Edge beendet den Startprozess manchmal, bevor die Datei fertig geschrieben ist.
                     for (int i = 0; i < 40 && !PdfReady(tmpPdf); i++) System.Threading.Thread.Sleep(250);
                     if (PdfReady(tmpPdf))
@@ -412,19 +412,19 @@ footer{max-width:1000px;margin:0 auto;padding:0 36px 30px;display:flex;justify-c
                         File.Copy(tmpPdf, pdfFile, true);
                         return null;
                     }
-                    int code = -1; try { code = p.ExitCode; } catch { }
+                    int code = -1; try { code = p.ExitCode; } catch (Exception dx) { Diag.Ignored(dx); }
                     string first; lock (err) first = err.ToString().Split('\n')[0].Trim();
                     detail = "Exitcode " + code + (first.Length > 0 ? ", " + (first.Length > 160 ? first.Substring(0, 160) : first) : "");
                 }
                 return "Die PDF-Datei konnte nicht erzeugt werden (" + Path.GetFileName(browser) + ": " + detail + ").";
             }
             catch (Exception ex) { return "PDF-Erzeugung fehlgeschlagen: " + ex.Message; }
-            finally { try { Directory.Delete(work, true); } catch { } }
+            finally { try { Directory.Delete(work, true); } catch (Exception dx) { Diag.Ignored(dx); } }
         }
 
         private static bool PdfReady(string file)
         {
-            try { return File.Exists(file) && new FileInfo(file).Length > 0; } catch { return false; }
+            try { return File.Exists(file) && new FileInfo(file).Length > 0; } catch (Exception dx) { Diag.Ignored(dx); return false; }
         }
     }
 }

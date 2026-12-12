@@ -296,7 +296,7 @@ namespace RobocopyUI
                     if (h.Visible) Read(MonoH?.GetValue(box) as ScrollBar, h);
                 }
             }
-            catch { }
+            catch (Exception dx) { Diag.Ignored(dx); }
         }
 
         private static void Read(ScrollBar sb, SlimScroll target)
@@ -317,7 +317,7 @@ namespace RobocopyUI
                 }
                 else Write(MonoV?.GetValue(box) as ScrollBar, value);
             }
-            catch { }
+            catch (Exception dx) { Diag.Ignored(dx); }
         }
 
         private void ScrollH(int value)
@@ -327,7 +327,7 @@ namespace RobocopyUI
                 if (Windows) SendMessage(box.Handle, WM_HSCROLL, new IntPtr(4 | (Math.Min(value, 0xFFFF) << 16)), IntPtr.Zero);     // SB_THUMBPOSITION
                 else Write(MonoH?.GetValue(box) as ScrollBar, value);
             }
-            catch { }
+            catch (Exception dx) { Diag.Ignored(dx); }
         }
 
         private static void Write(ScrollBar sb, int value)

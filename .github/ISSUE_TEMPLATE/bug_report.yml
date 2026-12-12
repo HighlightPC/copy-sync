@@ -36,6 +36,12 @@ body:
       description: From the tile "Robocopy command" (if it is a copy problem)
       render: text
   - type: textarea
+    id: diagnose
+    attributes:
+      label: Diagnostic log / Diagnoseprotokoll
+      description: "Help › Open diagnostic log · Hilfe › Diagnoseprotokoll öffnen – the lines from the time of the problem (remove names you do not want to publish)"
+      render: text
+  - type: textarea
     id: output
     attributes:
       label: Output / Ausgabe
