@@ -21,17 +21,17 @@ Exitcode 3 bedeutet: Das Programm läuft noch und ließ sich nicht schließen.
 
 1. **Unter Windows prüfen** (PowerShell im Repo-Ordner):
    ```
-   winget validate --manifest winget\manifests\h\HighlightPC\CopySync\2.0.1
+   winget validate --manifest winget\manifests\h\HighlightPC\CopySync\2.1.0
    winget settings --enable LocalManifestFiles        # einmalig, als Administrator
-   winget install --manifest winget\manifests\h\HighlightPC\CopySync\2.0.1
+   winget install --manifest winget\manifests\h\HighlightPC\CopySync\2.1.0
    ```
    Danach steht das Programm wie gewohnt unter *Apps* und lässt sich dort entfernen.
 2. **Einreichen** – am einfachsten mit [wingetcreate](https://github.com/microsoft/winget-create) (`winget install Microsoft.WingetCreate`) und einem GitHub-Token mit dem Recht `public_repo`:
    ```
-   wingetcreate submit --token <TOKEN> winget\manifests\h\HighlightPC\CopySync\2.0.1
+   wingetcreate submit --token <TOKEN> winget\manifests\h\HighlightPC\CopySync\2.1.0
    ```
    wingetcreate legt dafür einen Fork von microsoft/winget-pkgs im eigenen GitHub-Konto an und öffnet den Pull Request.
-   Ohne wingetcreate: den Fork von Hand anlegen, den Ordner `2.0.1` an dieselbe Stelle kopieren (`manifests/h/HighlightPC/CopySync/2.0.1`) und einen Pull Request öffnen.
+   Ohne wingetcreate: den Fork von Hand anlegen, den Ordner `2.1.0` an dieselbe Stelle kopieren (`manifests/h/HighlightPC/CopySync/2.1.0`) und einen Pull Request öffnen.
 3. Microsoft prüft das Paket automatisch (Installation in einer Testumgebung, Virenprüfung). Das dauert meist ein bis drei Tage. Rückfragen kommen als Kommentar im Pull Request.
 
 ## Neue Version
