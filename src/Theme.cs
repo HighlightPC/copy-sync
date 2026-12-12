@@ -316,6 +316,37 @@ namespace RobocopyUI
         event Action HideRequested;
     }
 
+    /// <summary>
+    /// Tatsächliche Höhe eines Inhalts: Unterkante des letzten sichtbaren Elements.
+    /// Windows rechnet die Wunschgröße verschachtelter Raster (TableLayoutPanel, FlowLayoutPanel) teils für eine
+    /// schmalere Breite oder für die ganze, eigentlich rollende Seite – daraus entstand der Leerraum unter den Kacheln.
+    /// Gemessen wird deshalb, wo die Elemente nach dem Anordnen wirklich liegen.
+    /// </summary>
+    internal static class TileFit
+    {
+        public static int Extent(Control c, Action<Control> seen = null)
+        {
+            bool box = c.AutoSize && c.Controls.Count > 0
+                       && (c is TableLayoutPanel || c is FlowLayoutPanel || c.GetType() == typeof(Panel))
+                       && !(c is ScrollableControl sc && sc.AutoScroll);
+            if (!box) return c.Height;
+            seen?.Invoke(c);
+            bool grid = c is TableLayoutPanel || c is FlowLayoutPanel;   // dort zählen die Außenabstände mit
+            int bottom = 0; bool any = false;
+            foreach (Control ch in c.Controls)
+            {
+                if (!ch.Visible) continue;
+                any = true;
+                bottom = Math.Max(bottom, ch.Top + Extent(ch, seen) + (grid ? ch.Margin.Bottom : 0));
+            }
+            if (!any) return c.Height;
+            int e = bottom + c.Padding.Bottom;
+            // zu groß gerechnetes Raster auf seinen Inhalt begrenzen, sonst übermalt es den Rand der Kachel
+            if (c.MaximumSize.Height != e) c.MaximumSize = new Size(c.MaximumSize.Width, e);
+            return e;
+        }
+    }
+
     internal sealed class Card : Panel, ITileChrome
     {
         private readonly string title;
@@ -342,6 +373,8 @@ namespace RobocopyUI
         }
         public event Action EditableChanged;
         public event Action HideRequested;
+        /// <summary>Strich an der Unterkante: nur, wo sich die Höhe ziehen lässt.</summary>
+        public bool BottomGrip { get; set; } = true;
 
         public Card(string title, bool fill = false)
         {
@@ -351,8 +384,56 @@ namespace RobocopyUI
             Dock = DockStyle.Fill;
             Padding = basePad = new Padding(Theme.Px(16), title == null ? Theme.Px(14) : Theme.Px(42), Theme.Px(16), Theme.Px(14));
             Margin = new Padding(0, 0, 0, Theme.Px(12));
-            if (!fill) { AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink; }
+            if (!fill) { AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink; fit = true; }
         }
+
+        // ---- Höhe = Inhalt: kein Leerraum unter dem letzten Element, auf jedem Rechner gleich ----
+        private readonly bool fit;
+        private bool fitQueued;
+        private int fitH;
+        private readonly HashSet<Control> watched = new HashSet<Control>();
+
+        /// <summary>Gemessene Höhe (0 = noch nicht gemessen).</summary>
+        internal int FittedHeight => fitH;
+
+        /// <summary>Höhe neu messen, sobald die Anordnung fertig ist.</summary>
+        public void RequestFit()
+        {
+            if (!fit || fitQueued || IsDisposed || !IsHandleCreated) return;
+            fitQueued = true;
+            BeginInvoke((Action)Fit);
+        }
+
+        /// <summary>Höhe sofort messen (nach dem Anordnen).</summary>
+        public void Fit()
+        {
+            fitQueued = false;
+            if (!fit || IsDisposed || !Visible) return;
+            int bottom = 0;
+            foreach (Control c in Controls)
+                if (c.Visible) bottom = Math.Max(bottom, c.Top + TileFit.Extent(c, Watch));
+            if (bottom <= 0) return;
+            int want = bottom + Padding.Bottom;
+            if (want == fitH) return;
+            fitH = want;
+            // Mindest- und Höchstmaß gleich: AutoSize kann die Kachel weder größer noch kleiner rechnen
+            if (want < MinimumSize.Height) MinimumSize = new Size(0, want);
+            MaximumSize = new Size(0, want);
+            MinimumSize = new Size(0, want);
+        }
+
+        /// <summary>Jedes Raster im Inhalt meldet, wenn es sich neu anordnet (Reiter gewechselt, Text umgebrochen …).</summary>
+        private void Watch(Control c)
+        {
+            if (!watched.Add(c)) return;
+            c.Layout += (s, e) => RequestFit();
+            c.VisibleChanged += (s, e) => RequestFit();
+        }
+
+        protected override void OnControlAdded(ControlEventArgs e) { base.OnControlAdded(e); Watch(e.Control); }
+        protected override void OnLayout(LayoutEventArgs e) { base.OnLayout(e); RequestFit(); }
+        protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); RequestFit(); }
+        protected override void OnVisibleChanged(EventArgs e) { base.OnVisibleChanged(e); RequestFit(); }
 
         private Rectangle CloseRect => title == null
             ? new Rectangle(Width - Theme.Px(30), Theme.Px(8), Theme.Px(22), Theme.Px(22))
@@ -386,8 +467,9 @@ namespace RobocopyUI
                 TextRenderer.DrawText(g, title, titleFont, new Point(Theme.Px(25), Theme.Px(13)), Theme.Heading, TextFormatFlags.NoPrefix);
             }
             if (editable)
-            {
                 DrawChrome(g, CloseRect, hotClose, chromeFont, title == null);
+            if (editable && BottomGrip)
+            {
                 // Griff an der Unterkante: hier lässt sich die Kachel höher oder flacher ziehen
                 using var pen = new Pen(Theme.BorderStrong, Theme.Px(1.5));
                 float cx = Width / 2f, by = Height - Theme.Px(6);
