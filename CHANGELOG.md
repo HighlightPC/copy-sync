@@ -3,9 +3,10 @@
 All notable changes to HPC Copy&Sync. The newest version comes first.
 The German release notes with all details ship with every release (`Neu-in-x.y.z.txt`).
 
-## Unreleased
+## 2.1.0
 
 ### Added
+- **Three columns:** the main window can show two or three columns (Settings › Dashboard or View › Three columns). With three columns the output gets a column of its own; every tile can be dragged into any column and both column borders can be dragged wider or narrower.
 - **Speed curve in the progress tile**: the curve grows with the real progress and shows the measured speed at every point, with a ball at the tip (speed and time left), a dashed forecast with the expected time of day, the percentage in large type and six readings (speed, time left, data, peak, files, elapsed time).
 - **Progress as icon when minimized**: the program icon becomes a percent tile with a small equalizer that follows the measured speed (Settings: on/off, colour by task type, motion). The Windows progress bar on the taskbar button is always shown during a run.
 - **Your own dashboard**: every tile (source and destination, mode, options, command, controls, progress) can be moved, hidden with ✕ and brought back under View › Building blocks or "Customize view" in the menu bar. The gap between the two columns can be dragged wider or narrower, the progress tile taller or flatter at its bottom edge (or Compact / Normal / Large).
@@ -19,7 +20,7 @@ The German release notes with all details ship with every release (`Neu-in-x.y.z
 - **Automated tests** for reading robocopy's output, the progress display, the delete guard, two-way sync, the command line and the version number (`tools/run_tests.sh`); they run for every change on GitHub.
 
 ### Changed
-- **Every tile can be resized:** drag the bottom edge for the height, the edge towards the neighbouring column for the width, the corner for both; a double-click on the bottom edge restores the automatic height. The setting "Height of the progress tile" is gone.
+- **Every tile is exactly as tall as its content:** no more empty space below the last switch in the options tile (on Windows the tile was sized for the whole page, even when the page scrolled), and none below source/destination, mode and controls. These tiles can only be resized in width; the options can be dragged flatter (the page then scrolls) but never taller than their content. Command and progress tile keep their adjustable height; a double-click on the bottom edge restores the automatic height. The setting "Height of the progress tile" is gone.
 - **Mode tile is compact:** one line per mode with its own icon; the description appears as a hint on hover. Start, Test run and Preview explain themselves on hover too.
 - **Settings › Dashboard:** the switches are in two columns and take effect at once; both progress displays may be switched off.
 - **Clear output** as a button next to the filter and in the right-click menu – only the display is emptied, log files and reports are kept.
