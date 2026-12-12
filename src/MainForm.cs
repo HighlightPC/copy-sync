@@ -586,7 +586,7 @@ namespace RobocopyUI
 
             var pages = new Control[] { p1, p2, p3n, p3, p5, p4 };
             // Höhe = die gerade gezeigte Seite (AutoSize): nichts abgeschnitten, kein Leerraum unter kurzen Seiten.
-            // Zieht der Nutzer die Kachel an der Unterkante, gilt seine Höhe und die Seite rollt.
+            // Zieht der Nutzer die Kachel an der Unterkante flacher, gilt seine Höhe und die Seite rollt – höher als der Inhalt wird sie nie.
             tileHeights.Clear();
             foreach (var part in (prefs.TileHeights ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
             {
@@ -597,11 +597,15 @@ namespace RobocopyUI
             foreach (var p in pages) { p.Visible = false; pageHost.Controls.Add(p); }
             int optHeight = tileHeights.TryGetValue("opt", out int oh) ? Px(oh) : 0;
             int fitW = -1;
+            Card cardOpt = null;
             Action fitPage = () =>
             {
-                if (optHeight > 0)
+                // so hoch ist die gezeigte Seite wirklich (Unterkante des letzten Elements, nicht die Wunschgröße des Rasters)
+                int natural = TileFit.Extent(pages[optPage]);
+                if (optHeight > 0 && optHeight < natural)
                 {
                     if (pageHost.AutoSize) pageHost.AutoSize = false;
+                    pageHost.MaximumSize = Size.Empty;
                     pageHost.AutoScroll = true;
                     if (pageHost.Height != optHeight) pageHost.Height = optHeight;
                 }
@@ -610,6 +614,7 @@ namespace RobocopyUI
                     pageHost.AutoScroll = false;
                     if (!pageHost.AutoSize) pageHost.AutoSize = true;
                 }
+                cardOpt?.RequestFit();
             };
             // schmale Spalte: Schalter- und Hinweistexte brechen um, Zeilen mit mehreren Feldern laufen in die nächste Zeile,
             // nichts ragt rechts hinaus (Auswahlfelder passt das Raster selbst an)
@@ -658,7 +663,7 @@ namespace RobocopyUI
             gOpt.Controls.Add(nav, 0, 0);
             gOpt.Controls.Add(sep, 0, 1);
             gOpt.Controls.Add(pageHost, 0, 2);
-            var cardOpt = NewCard("Optionen", gOpt);
+            cardOpt = NewCard("Optionen", gOpt);
             AddHelp(cardOpt, () => "opt" + optPage);       // erklärt die gerade gezeigte Seite
 
             // --- Befehlsvorschau ----------------------------------------------------------------
@@ -756,7 +761,7 @@ namespace RobocopyUI
             runPanel.Margin = new Padding(0);
             runHost.Controls.Add(runPanel);
             runPanel.WantedHeightChanged += () => runHost.Height = runPanel.WantedHeight;
-            tiles = new TileLayout(this) { Locked = prefs.LockLayout };
+            tiles = new TileLayout(this, prefs.Columns) { Locked = prefs.LockLayout };
             tiles.Add("paths", cardPaths, cardPaths, Px(40));
             tiles.Add("mode", cardMode, cardMode, Px(40));
             tiles.Add("opt", cardOpt, cardOpt, Px(40));
@@ -764,20 +769,26 @@ namespace RobocopyUI
             tiles.Add("actions", cardActions, cardActions, Px(400));
             tiles.Add("run", runHost, runPanel, Px(32));
             tiles.Add("out", cardOut, cardOut, Px(40));
-            // Größe ziehen: Unterkante = Höhe, Rand zur Nachbarspalte = Breite der Spalte, Ecke = beides
+            // Größe ziehen: Unterkante = Höhe, Rand zur Nachbarspalte = Breite der Spalte, Ecke = beides.
+            // Quelle/Ziel, Modus und Steuerung sind immer genau so hoch wie ihr Inhalt (kein Leerraum) – dort nur die Breite.
             int logical(int px) => (int)Math.Round(px / Theme.Scale);
             void plain(string id, Card card)
             {
-                if (tileHeights.TryGetValue(id, out int h0)) card.MinimumSize = new Size(0, Px(h0));
-                tiles.EnableResize(id, card, () => card.Height,
-                    v => { card.MinimumSize = new Size(0, v); tileHeights[id] = logical(v); },
-                    () => { card.MinimumSize = Size.Empty; tileHeights.Remove(id); });
+                tileHeights.Remove(id);
+                card.BottomGrip = false;
+                tiles.EnableResize(id, card, () => card.Height, v => { }, null, false);
             }
             plain("paths", cardPaths);
             plain("mode", cardMode);
             plain("actions", cardActions);
             tiles.EnableResize("opt", cardOpt, () => pageHost.Height,
-                v => { optHeight = Math.Max(Px(60), v); tileHeights["opt"] = logical(optHeight); fitPage(); },
+                v =>
+                {
+                    // flacher ziehen: die Seite rollt; bis zum Inhalt oder darüber: wieder automatisch, ohne Leerraum
+                    if (v >= TileFit.Extent(pages[optPage])) { optHeight = 0; tileHeights.Remove("opt"); }
+                    else { optHeight = Math.Max(Px(60), v); tileHeights["opt"] = logical(optHeight); }
+                    fitPage();
+                },
                 () => { optHeight = 0; tileHeights.Remove("opt"); fitPage(); });
             Action<int> setCmd = v => { v = Math.Max(Px(40), v); code.MinimumSize = new Size(0, v); code.Height = v; };
             if (tileHeights.TryGetValue("cmd", out int ch)) setCmd(Px(ch));
@@ -794,8 +805,8 @@ namespace RobocopyUI
                 prefs.TileHeights = string.Join(",", tileHeights.Select(kv => kv.Key + ":" + kv.Value));
                 SavePrefs();
             };
-            tiles.SplitDrag += x => SetSplitAt(x);
-            tiles.SplitDragEnd += () => { prefs.ColumnSplit = (int)Math.Round(rootTable.ColumnStyles[0].Width); SavePrefs(); };
+            tiles.SplitDrag += (gap, x) => SetSplitAt(gap, x);
+            tiles.SplitDragEnd += SaveColumnPercents;
             tiles.Changed += () => { prefs.Layout = tiles.Serialize(); SavePrefs(); };
             tiles.DetachRequested += p => DetachOutput(p);
             tiles.HiddenChanged += id =>
@@ -805,13 +816,12 @@ namespace RobocopyUI
             };
             tiles.Load(prefs.Layout, prefs.HiddenTiles);
 
-            var root = rootTable = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Theme.Surface, Padding = new Padding(Px(14), Px(14), Px(14), Px(4)) };
-            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, prefs.ColumnSplit));
-            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100 - prefs.ColumnSplit));
+            var root = rootTable = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = tiles.Columns, RowCount = 1, BackColor = Theme.Surface, Padding = new Padding(Px(14), Px(14), Px(14), Px(4)) };
+            foreach (int w in ColumnPercents()) root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, w));
             InitColumnSplit(root);
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            root.Controls.Add(prefs.SlimScroll ? new SlimHost(tiles.Hosts[0]) : tiles.Hosts[0], 0, 0);
-            root.Controls.Add(prefs.SlimScroll ? new SlimHost(tiles.Hosts[1]) : tiles.Hosts[1], 1, 0);
+            for (int i = 0; i < tiles.Columns; i++)
+                root.Controls.Add(prefs.SlimScroll ? new SlimHost(tiles.Hosts[i]) : tiles.Hosts[i], i, 0);
 
             // --- Statusleiste ------------------------------------------------------------------------
             statusBar = new StatusBar($"Highlight PC  ·  Copy&Sync {AppVer}" + (AppPaths.Portable ? "  ·  Portable" : "")

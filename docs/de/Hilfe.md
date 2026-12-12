@@ -74,7 +74,7 @@ Das Fenster besteht aus Kacheln, den **Bausteinen**:
 
 Ganz oben finden Sie das Menü (Datei, Ausführen, Extras, Ansicht, Hilfe). Im dunklen Kopf zeigt die **Fortschrittsleiste** während eines Laufs Prozent, eine kleine Tempokurve, Tempo, Restzeit und Datenmenge, dazu Pause und Stopp. Rechts oben schaltet das Mond-Symbol den Dunkelmodus ein. Ganz unten steht die Statuszeile mit der letzten Meldung.
 
-**Eigenes Dashboard:** Jede Kachel lässt sich an ihrer Titelzeile (⠿) an eine andere Stelle oder in die andere Spalte ziehen und mit **✕** ausblenden. Jede Kachel lässt sich auch in der Größe ziehen: an der Unterkante höher oder flacher, am Rand zur Nachbarspalte (oder in der Lücke dazwischen) breiter oder schmaler, an der Ecke beides. Ein Doppelklick auf die Unterkante stellt die automatische Höhe wieder her. Ausgeblendete Bausteine holen Sie unter **Ansicht › Bausteine** oder über **Ansicht anpassen** (rechts in der Menüleiste) zurück. Dort lässt sich auch die Fortschrittsleiste im Kopf abschalten. **Ansicht › Kacheln fixieren** schützt die Anordnung, **Anordnung zurücksetzen** stellt den Ausgangszustand wieder her.
+**Eigenes Dashboard:** Jede Kachel lässt sich an ihrer Titelzeile (⠿) an eine andere Stelle oder in eine andere Spalte ziehen und mit **✕** ausblenden. Zwei oder drei Spalten wählen Sie unter **Ansicht › Drei Spalten** oder in den Einstellungen unter **Dashboard**. Jede Kachel ist so hoch wie ihr Inhalt. Am Rand zur Nachbarspalte (oder in der Lücke dazwischen) ziehen Sie eine Spalte breiter oder schmaler. Optionen, Robocopy-Befehl und Fortschrittskachel lassen sich zusätzlich an der Unterkante flacher oder höher ziehen (die Optionen rollen dann); ein Doppelklick auf die Unterkante stellt die automatische Höhe wieder her. Ausgeblendete Bausteine holen Sie unter **Ansicht › Bausteine** oder über **Ansicht anpassen** (rechts in der Menüleiste) zurück. Dort lässt sich auch die Fortschrittsleiste im Kopf abschalten. **Ansicht › Kacheln fixieren** schützt die Anordnung, **Anordnung zurücksetzen** stellt den Ausgangszustand wieder her.
 
 <a id="pfade"></a>
 ## Quelle und Ziel
@@ -484,7 +484,8 @@ Liegt das Ziel in OneDrive (oder einem anderen synchronisierten Ordner), gibt es
 **Dashboard**
 
 - **Bausteine** – jede Kachel ein- oder ausschalten, dazu **Fortschritt in der Kopfleiste**. Die Schalter wirken sofort im Hauptfenster; **Abbrechen** stellt den alten Stand wieder her. Beide Fortschrittsanzeigen dürfen aus sein.
-- **Größe der Kacheln** – direkt im Hauptfenster: an der **Unterkante** (kleiner Strich in der Mitte) höher oder flacher ziehen, am **Rand zur Nachbarspalte** breiter oder schmaler, an der **Ecke** beides. Ein Doppelklick auf die Unterkante stellt die automatische Höhe wieder her. Die Ausgabe füllt immer den Rest ihrer Spalte.
+- **Spalten** – zwei oder drei. Bei drei Spalten bekommt die Ausgabe eine eigene Spalte.
+- **Größe der Kacheln** – jede Kachel ist so hoch wie ihr Inhalt. Am **Rand zur Nachbarspalte** breiter oder schmaler ziehen. Wo an der **Unterkante** ein kleiner Strich zu sehen ist (Optionen, Befehl, Fortschritt), lässt sich die Kachel dort flacher oder höher ziehen, an der **Ecke** beides. Ein Doppelklick auf die Unterkante stellt die automatische Höhe wieder her. Die Ausgabe füllt immer den Rest ihrer Spalte.
 - **Kacheln fixieren** – nichts lässt sich mehr versehentlich verschieben oder ausblenden. **Anordnung zurücksetzen** stellt den Ausgangszustand wieder her.
 - **Ansicht beim Programmstart** und **Lange Zeilen umbrechen** – für die Ausgabe.
 

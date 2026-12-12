@@ -74,7 +74,7 @@ The window consists of tiles, the **building blocks**:
 
 At the very top you find the menu (File, Run, Tools, View, Help). During a run the **progress bar in the dark header** shows percent, a small speed curve, speed, time left and amount of data, plus pause and stop. The moon symbol at the top right switches on dark mode. At the very bottom, the status line shows the latest message.
 
-**Your own dashboard:** drag any tile by its title line (⠿) to another place or into the other column, and hide it with **✕**. Every tile can be resized too: drag the bottom edge to make it taller or flatter, the edge towards the neighbouring column (or the gap in between) to make it wider or narrower, the corner for both. A double-click on the bottom edge restores the automatic height. Bring hidden blocks back under **View › Building blocks** or with **Customize view** (right in the menu bar), where you can also switch off the progress bar in the header. **View › Lock tiles** protects the layout, **Reset layout** restores the original.
+**Your own dashboard:** drag any tile by its title line (⠿) to another place or into another column, and hide it with **✕**. Choose two or three columns under **View › Three columns** or in the settings under **Dashboard**. Every tile is as tall as its content. Drag the edge towards the neighbouring column (or the gap in between) to make a column wider or narrower. Options, Robocopy command and the progress tile can also be dragged flatter or taller at the bottom edge (the options then scroll); a double-click on the bottom edge restores the automatic height. Bring hidden blocks back under **View › Building blocks** or with **Customize view** (right in the menu bar), where you can also switch off the progress bar in the header. **View › Lock tiles** protects the layout, **Reset layout** restores the original.
 
 <a id="pfade"></a>
 ## Source and destination
@@ -484,7 +484,8 @@ If the destination is inside OneDrive (or another synchronized folder), there ar
 **Dashboard**
 
 - **Building blocks** – switch each tile on or off, plus **Progress in the header**. The switches take effect in the main window at once; **Cancel** restores the previous state. Both progress displays may be off.
-- **Size of the tiles** – directly in the main window: drag the **bottom edge** (small line in the middle) to make a tile taller or flatter, the **edge towards the neighbouring column** to make it wider or narrower, the **corner** for both. A double-click on the bottom edge restores the automatic height. The output always fills the rest of its column.
+- **Columns** – two or three. With three columns the output gets a column of its own.
+- **Size of the tiles** – every tile is as tall as its content. Drag the **edge towards the neighbouring column** to make it wider or narrower. Where a small line shows at the **bottom edge** (options, command, progress), drag there to make the tile flatter or taller, the **corner** for both. A double-click on the bottom edge restores the automatic height. The output always fills the rest of its column.
 - **Lock tiles** – nothing can be moved or hidden by accident any more. **Reset layout** restores the original.
 - **View at program start** and **Wrap long lines** – for the output.
 
