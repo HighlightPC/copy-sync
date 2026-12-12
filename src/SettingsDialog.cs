@@ -22,7 +22,7 @@ namespace RobocopyUI
         private readonly AppPrefs prefs;
         private readonly List<L.Pack> packs = L.Packs();
         private readonly ToggleSwitch tConfirm, tWrap, tNet, tAdmin, tUpdate, tDark, tLock, tSlim, tDots, tSymbol, tSymColor, tSymMotion, tHeader;
-        private readonly HpcCombo cbView, cbWatch, cbLang, cbDesign, cbReportMax, cbMinimize, cbClose;
+        private readonly HpcCombo cbColumns, cbView, cbWatch, cbLang, cbDesign, cbReportMax, cbMinimize, cbClose;
         /// <summary>Ein Baustein-Schalter wurde umgelegt – das Hauptfenster zeigt es sofort.</summary>
         public event Action DashboardChanged;
         public string HiddenTilesNow => string.Join(",", tTiles.Where(kv => !kv.Value.Checked).Select(kv => kv.Key));
@@ -96,7 +96,7 @@ namespace RobocopyUI
             tDots = Toggle("Hilfe-Punkte anzeigen", "Kleine „?“ an den Kacheln mit kurzen Erklärungen.", p.HelpDots);
             // ---- Dashboard ----
             Begin("Dashboard", "Bausteine, Fortschritt, Ausgabe");
-            Text("Kacheln an der Titelzeile verschieben und mit ✕ ausblenden. Größe: an der Unterkante höher oder flacher ziehen, am Rand zur Nachbarspalte breiter oder schmaler, an der Ecke beides. Doppelklick auf die Unterkante: wieder automatische Höhe.");
+            Text("Kacheln an der Titelzeile verschieben und mit ✕ ausblenden. Jede Kachel ist so hoch wie ihr Inhalt. Am Rand zur Nachbarspalte breiter oder schmaler ziehen; Optionen, Befehl und Fortschritt auch an der Unterkante flacher oder höher. Doppelklick auf die Unterkante: wieder automatische Höhe.");
             Section("Bausteine");
             var hidden = new HashSet<string>((p.HiddenTiles ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries));
             // zwei Spalten, damit das Fenster kurz bleibt; die Schalter wirken sofort im Hauptfenster
@@ -121,6 +121,8 @@ namespace RobocopyUI
                 y = rowBottom;
             }
             Section("Anordnung");
+            cbColumns = Combo("Spalten im Hauptfenster", p.Columns == 3 ? 1 : 0, "Zwei Spalten", "Drei Spalten");
+            Text("Bei drei Spalten bekommt die Ausgabe eine eigene Spalte. Kacheln lassen sich danach frei in jede Spalte ziehen.");
             tLock = Toggle("Kacheln fixieren", "Nichts lässt sich versehentlich verschieben oder ausblenden.", p.LockLayout);
             var bReset = Link("Anordnung zurücksetzen");
             bReset.Click += (s, e) => { ResetLayout = true; bReset.Enabled = false; };
@@ -360,6 +362,8 @@ namespace RobocopyUI
             prefs.LockLayout = tLock.Checked;
             NeedsRebuild = prefs.SlimScroll != tSlim.Checked || prefs.HelpDots != tDots.Checked;
             prefs.SlimScroll = tSlim.Checked;
+            int columns = cbColumns.SelectedIndex == 1 ? 3 : 2;
+            if (prefs.Columns != columns) { prefs.Columns = columns; NeedsRebuild = true; }
             prefs.HelpDots = tDots.Checked;
             prefs.ProgressSymbol = tSymbol.Checked;
             prefs.SymbolModeColors = tSymColor.Checked;

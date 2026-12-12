@@ -3,7 +3,8 @@ class T {
   static Assembly asm; static int fails=0;
   const BindingFlags BF = BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic;
   static object F(object o,string n){ return o.GetType().GetField(n,BF).GetValue(o); }
-  static object Call(object o,string n,params object[] a){ return o.GetType().GetMethods(BF).First(m=>m.Name==n && m.GetParameters().Length==a.Length).Invoke(o,a); }
+  static object Call(object o,string n,params object[] a){ return o.GetType().GetMethods(BF).First(m=>m.Name==n && m.GetParameters().Length==a.Length
+      && m.GetParameters().Select((p,i)=>a[i]==null || p.ParameterType.IsInstanceOfType(a[i])).All(x=>x)).Invoke(o,a); }
   static void Pump(int ms=250){ for(int i=0;i<ms/25;i++){ Application.DoEvents(); Thread.Sleep(25);} Application.RaiseIdle(EventArgs.Empty); Application.DoEvents(); }
   static void Check(string what, bool ok, string detail=""){ Console.WriteLine((ok?"ok    ":"FAIL  ")+what+(detail!=""?"  ["+detail+"]":"")); if(!ok) fails++; }
   static void Snap(Form f,string file){ Pump(150); var r=f.RectangleToScreen(f.ClientRectangle); var b=new Bitmap(r.Width,r.Height); using(var g=Graphics.FromImage(b)) g.CopyFromScreen(r.Location,Point.Empty,r.Size); b.Save(file); }
@@ -30,7 +31,7 @@ class T {
     Snap(f,"t0_start.png");
 
     // ---- 1. Höhe jeder Kachel ziehen ----
-    foreach (var id in new[]{"paths","mode","opt","cmd","actions","run"}) {
+    foreach (var id in new[]{"cmd","run"}) {   // Quelle/Ziel, Modus, Steuerung: Höhe = Inhalt; Optionen nur flacher (KachelHoehen.cs)
       int h0 = tile(id).Height; var p = new Point(500,500);
       Call(tiles,"BeginSize",id,true,false,p); Call(tiles,"DragSize",new Point(500,560)); Call(tiles,"EndSize"); Pump();
       int h1 = tile(id).Height;
@@ -59,7 +60,7 @@ class T {
     // Ecke: beides
     { int h0=tile("mode").Height; int ww=hosts[0].Width; sx = root.PointToScreen(new Point((int)(root.Width*0.50),0)).X;
       Call(tiles,"BeginSize","mode",true,true,new Point(0,300)); Call(tiles,"DragSize",new Point(sx,340)); Call(tiles,"EndSize"); Pump();
-      Check("Ecke: Höhe und Breite", Math.Abs(tile("mode").Height-h0-40)<=2 && hosts[0].Width<ww-50, h0+"->"+tile("mode").Height+", "+ww+"->"+hosts[0].Width); }
+      Check("Ecke an Modus: Breite (Höhe folgt dem Inhalt)", hosts[0].Width<ww-50, h0+"->"+tile("mode").Height+", "+ww+"->"+hosts[0].Width); }
     Snap(f,"t3_breite.png");
 
     // ---- 3. Doppelklick: automatische Höhe ----
@@ -110,7 +111,7 @@ class T {
     // ✕ an der Kachel und Menü
     Call(f,"ToggleTile","cmd"); Pump(); Check("Menü Ansicht › Bausteine: Befehl wieder da", shown("cmd"));
     Call(f,"ResetDashboard"); Pump();
-    Check("Zurücksetzen: Standard", shown("cmd") && !shown("run") && ((Control)F(f,"headerProgress")).Visible && tile("paths").MinimumSize.Height==0);
+    Check("Zurücksetzen: Standard", shown("cmd") && !shown("run") && ((Control)F(f,"headerProgress")).Visible);
     Snap(f,"t6_zurueck.png");
   }
 }

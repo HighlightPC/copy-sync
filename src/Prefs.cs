@@ -49,6 +49,21 @@ namespace RobocopyUI
         [DataMember] public int ColumnSplit;           // Breite der linken Spalte in Prozent
         [DataMember] public string TileHeights;        // von Hand gezogene Kachelhöhen, z. B. "opt:220,cmd:96" (Pixel bei 100 %)
         [DataMember] public int ProgressPlot;          // Höhe der Tempokurve in der Fortschrittskachel (Pixel bei 100 %)
+        [DataMember] public int Columns;               // Spalten im Hauptfenster: 2 oder 3
+        [DataMember] public string ColumnWidths;       // Breiten bei drei Spalten in Prozent, z. B. "36,30,34"
+        [DataMember] public int HeightsVersion;        // 2 = Kachelhöhen folgen dem Inhalt (alte, von Hand gezogene Höhen verworfen)
+
+        public static readonly int[] DefaultWidths3 = { 36, 30, 34 };
+
+        /// <summary>"36,30,34" -> Prozentwerte; null, wenn unbrauchbar.</summary>
+        public static int[] ParseWidths(string s, int count)
+        {
+            var parts = (s ?? "").Split(',');
+            if (parts.Length != count) return null;
+            var w = new int[count];
+            for (int i = 0; i < count; i++) if (!int.TryParse(parts[i].Trim(), out w[i]) || w[i] < 15 || w[i] > 70) return null;
+            return Math.Abs(w.Sum() - 100) <= 1 ? w : null;
+        }
 
         public static readonly string FilePath = Path.Combine(AppPaths.Data, "programm.json");
         private static AppPrefs current;
@@ -65,6 +80,7 @@ namespace RobocopyUI
             ProgressSymbol = true; SymbolModeColors = true; SymbolMotion = true; MinimizeTo = "Taskbar"; CloseAction = "Exit";
             UpdateCheck = true; UpdateLastCheck = 0; UpdateNotified = "";
             HiddenTiles = TileLayout.DefaultHidden; HeaderProgress = true; ColumnSplit = 54; ProgressPlot = RunPanel.PlotNormal;
+            Columns = 2; ColumnWidths = ""; HeightsVersion = 2;
         }
 
         public static AppPrefs Load(string path)
@@ -85,6 +101,15 @@ namespace RobocopyUI
                         if (p.CloseAction != "Tray" && p.CloseAction != "Ask") p.CloseAction = "Exit";
                         p.HiddenTiles ??= ""; p.TileHeights ??= "";
                         p.ColumnSplit = p.ColumnSplit < 25 || p.ColumnSplit > 75 ? 54 : p.ColumnSplit;
+                        p.Columns = p.Columns == 3 ? 3 : 2;
+                        if (ParseWidths(p.ColumnWidths, 3) == null) p.ColumnWidths = "";
+                        if (p.HeightsVersion < 2)
+                        {
+                            // Quelle/Ziel, Modus, Steuerung und Optionen richten sich jetzt nach dem Inhalt: früher gezogene Höhen verwerfen
+                            p.TileHeights = string.Join(",", (p.TileHeights ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
+                                .Where(x => !new[] { "paths", "mode", "actions", "opt" }.Contains(x.Split(':')[0].Trim())));
+                            p.HeightsVersion = 2;
+                        }
                         p.ProgressPlot = Math.Max(RunPanel.PlotMin, Math.Min(RunPanel.PlotMax, p.ProgressPlot == 0 ? RunPanel.PlotNormal : p.ProgressPlot));
                         return p;
                     }

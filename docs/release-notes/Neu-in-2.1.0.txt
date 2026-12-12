@@ -1,0 +1,52 @@
+HPC Copy&Sync 2.1.0
+===================
+
+Eigenes Dashboard
+- Jede Kachel (Quelle und Ziel, Modus, Optionen, Befehl, Steuerung, Fortschritt) lässt
+  sich an der Titelzeile verschieben, mit ✕ ausblenden und unter Ansicht › Bausteine
+  oder „Ansicht anpassen“ (rechts in der Menüleiste) zurückholen.
+- Zwei oder drei Spalten (Einstellungen › Dashboard oder Ansicht › Drei Spalten). Bei
+  drei Spalten bekommt die Ausgabe eine eigene Spalte. Die Spaltengrenzen lassen sich
+  am Rand einer Kachel oder in der Lücke breiter oder schmaler ziehen.
+- Jede Kachel ist genau so hoch wie ihr Inhalt – kein Leerraum mehr unter dem letzten
+  Schalter der Optionen. Die Optionen lassen sich flacher ziehen (die Seite rollt dann),
+  Befehl und Fortschrittskachel auch höher. Doppelklick auf die Unterkante: automatisch.
+- Start, Testlauf, Vorschau, Pause und Stoppen sind eine eigene Kachel „Steuerung“.
+- Modus-Kachel kompakt: eine Zeile je Modus mit Symbol, Erklärung beim Überfahren.
+
+Fortschritt
+- Fortschritt in der dunklen Kopfleiste: Prozent, kleine Tempokurve, Tempo, Restzeit,
+  Datenmenge, Pause und Stopp. Die große Fortschrittskachel ist anfangs ausgeblendet.
+- Tempokurve in der Fortschrittskachel mit Prognose (erwartete Uhrzeit) und sechs
+  Messwerten (Tempo, Restzeit, Daten, Spitze, Dateien, Dauer).
+- Minimiert zeigt das Programmsymbol den Fortschritt als Prozent-Kachel.
+- Die Analyse vor dem Kopieren zeigt, wie weit sie ist (gezählte Ordner und Dateien).
+- Nach einem Wiederholversuch zählen die Bytes des gescheiterten Versuchs nicht mehr.
+
+Bericht per E-Mail
+- Nach geplanten Aufgaben (Aufgabe › Benachrichtigungen): bei Fehler oder immer, mit
+  dem Ergebnis jedes Auftrags und dem Bericht im Anhang – im Stil der Berichte.
+- Microsoft 365 und Gmail mit moderner Anmeldung (OAuth 2.0), kein Passwort gespeichert;
+  alternativ eigener SMTP-Server mit STARTTLS.
+
+Netzwerk und WebDAV
+- WebDAV hinter einem SMB-Pfad wird erkannt (wenn Port 445 gesperrt ist, verbindet
+  Windows \\Server\Freigabe still per WebDAV). Vorab-Warnung bei Dateien über der
+  WebDAV-Größengrenze, Fehler 223 wird erklärt.
+- Anmeldeprofile nennen bei „Freigabe nicht gefunden“ die Ursache (SMB beim Anbieter
+  nicht eingeschaltet, Port 445 gesperrt, falscher Freigabename).
+
+Einstellungen und Fenster
+- Einstellungen neu gegliedert: Allgemein, Darstellung, Dashboard, Fenster und Symbol,
+  Netzwerk und Cloud, Bericht und E-Mail. Das Fenster ist in der Größe ziehbar.
+- Minimieren in die Taskleiste oder den Infobereich; X beendet, minimiert oder fragt.
+- Hinweis auf neue Versionen (einmal pro Woche, es wird nichts installiert).
+- Diagnoseprotokoll (Hilfe › Diagnoseprotokoll öffnen).
+- „Leeren“ neben dem Ausgabefilter – leert nur die Anzeige.
+
+Korrekturen
+- Beim Kopieren heißen Dateien, die nur im Ziel liegen, nicht mehr „im Ziel gelöscht“.
+- Die Prüfung zählt gescheiterte Dateien nicht mehr mehrfach.
+- „Nur Zusammenfassung“ (/NFL /NDL) kopiert wieder mit vollem Tempo und zeigt den
+  Fortschritt.
+- Zweiwege-Abgleich in Blau statt Türkis, klar unterscheidbar von Kopieren.
