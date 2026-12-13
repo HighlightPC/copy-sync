@@ -36,6 +36,8 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="hpc-logo-white.png" LogicalName="hpc-logo-white.png" />
+    <EmbeddedResource Include="..\LICENSE" LogicalName="LICENSE.txt" />
+    <EmbeddedResource Include="..\NOTICE.md" LogicalName="NOTICE.txt" />
     <EmbeddedResource Include="Sprachen\en.lang.json" LogicalName="en.lang.json" />
     <EmbeddedResource Include="Hilfe\hilfe-de.html" LogicalName="hilfe-de.html" />
     <EmbeddedResource Include="Hilfe\hilfe-en.html" LogicalName="hilfe-en.html" />

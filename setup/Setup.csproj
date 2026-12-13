@@ -27,9 +27,12 @@
     <Compile Include="*.cs" />
     <Compile Include="..\src\Theme.cs" Link="Shared\Theme.cs" />
     <Compile Include="..\src\Dialogs.cs" Link="Shared\Dialogs.cs" />
+    <Compile Include="..\src\LicenseText.cs" Link="Shared\LicenseText.cs" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="..\src\hpc-logo-white.png" LogicalName="hpc-logo-white.png" />
+    <EmbeddedResource Include="..\LICENSE" LogicalName="LICENSE.txt" />
+    <EmbeddedResource Include="..\NOTICE.md" LogicalName="NOTICE.txt" />
     <EmbeddedResource Include="..\src\bin\Release\net48\HPC-CopySync.exe" LogicalName="payload.exe" />
   </ItemGroup>
 </Project>

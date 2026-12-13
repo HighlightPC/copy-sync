@@ -37,6 +37,7 @@ namespace RobocopyUI
             ["Fertig"] = "Finish",
             ["Willkommen"] = "Welcome",
             ["Optionen"] = "Options",
+            ["Lizenz"] = "License",
             ["Installation"] = "Installation",
             ["Weiter"] = "Next",
             ["Zurück"] = "Back",
@@ -69,6 +70,14 @@ namespace RobocopyUI
             ["Einstellungen, Profile und geplante Aufgaben bleiben erhalten."] = "settings, profiles and scheduled tasks are kept.",
             ["Der Programmordner heißt ab dieser Version „{0}“. Das Programm zieht dorthin um; der alte Ordner wird entfernt, Verknüpfungen und geplante Aufgaben werden umgestellt."] = "From this version on the program folder is called “{0}”. The program moves there; the old folder is removed, shortcuts and scheduled tasks are retargeted.",
             ["Windows 10 oder 11 · .NET Framework 4.8 (in Windows enthalten)"] = "Windows 10 or 11 · .NET Framework 4.8 (included in Windows)",
+
+            // Lizenz
+            ["Lizenzbestimmungen"] = "License terms",
+            ["Bitte lesen Sie die Lizenzbestimmungen. Zum Installieren müssen Sie ihnen zustimmen."] = "Please read the license terms. You need to accept them to install.",
+            ["Datenschutzerklärung"] = "Privacy policy",
+            ["Ich stimme den Lizenzbestimmungen zu"] = "I accept the license terms",
+            ["„Weiter“ ist möglich, sobald Sie zugestimmt haben."] = "“Next” becomes available once you accept.",
+            ["Mit /still gelten die Lizenzbestimmungen als angenommen (siehe LICENSE und NOTICE).\n\n"] = "With /still the license terms count as accepted (see LICENSE and NOTICE).\n\n",
 
             // Optionen
             ["Wie soll installiert werden?"] = "How do you want to install?",
