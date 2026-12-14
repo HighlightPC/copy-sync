@@ -3,6 +3,12 @@
 All notable changes to HPC Copy&Sync. The newest version comes first.
 The German release notes with all details ship with every release (`Neu-in-x.y.z.txt`).
 
+## 2.2.0
+
+### Added
+- **License page in the setup:** before installing, the setup shows the license terms (short version in German or English, then NOTICE and the full GPL-3.0 text). "Next" is available only after "I accept the license terms". A silent install (`/still`) counts as accepted.
+- **About window:** links to the license terms (own window) and to the privacy policy on highlight-pc.de.
+
 ## 2.1.0
 
 ### Added
