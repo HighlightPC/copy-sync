@@ -49,8 +49,8 @@ namespace RobocopyUI
         public const string RegKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\HPCCopySync";
         public const string ShortcutName = "HPC Copy&Sync.lnk";
         public const string TaskFolder = @"\HPC CopySync\";
-        public static readonly string Version = "2.1.0";
-        public static readonly string FullVersion = "2.1.0";
+        public static readonly string Version = "2.2.0";
+        public static readonly string FullVersion = "2.2.0";
 
         // Explorer-Kontextmenü wie in der App (Integration.cs › ShellMenu)
         private const string MenuText = "Mit HPC Copy&&Sync kopieren …";   // „&&“ = ein „&“ im Kontextmenü

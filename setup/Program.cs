@@ -277,6 +277,7 @@ namespace RobocopyUI
             L.T("    [/startmenue-] [/desktop-] [/kontext-] [/aufgaben-] [/sprache:de|en]\n\n") +
             L.T("Entfernen: Deinstallieren.exe /deinstallieren [/still]\n") +
             L.T("    [/einstellungen-loeschen] [/aufgaben-behalten]\n\n") +
+            L.T("Mit /still gelten die Lizenzbestimmungen als angenommen (siehe LICENSE und NOTICE).\n\n") +
             L.T("Rückgabe: 0 ok · 1 Fehler · 2 falscher Aufruf · 3 Programm läuft · 5 keine Adminrechte");
 
         private static int Fail(Args a, string text, int code)

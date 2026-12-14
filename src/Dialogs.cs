@@ -242,7 +242,7 @@ namespace RobocopyUI
             MaximizeBox = MinimizeBox = false;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;
-            ClientSize = new Size(Px(480), Px(500));
+            ClientSize = new Size(Px(480), Px(560));
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
             var head = new Panel { Dock = DockStyle.Top, Height = Px(130), BackColor = Theme.Dark };
@@ -285,6 +285,17 @@ namespace RobocopyUI
             };
             web.LinkClicked += (s, e) => { try { System.Diagnostics.Process.Start(Website); } catch { } };
             body.Controls.Add(web);
+
+            // Lizenzbestimmungen (Fenster mit Kurzfassung und vollständigem Text) und Datenschutzerklärung
+            var legal = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, Px(8), 0, 0), BackColor = Theme.Card };
+            var license = LicenseText.Link(L.T("Lizenzbestimmungen"), null, Theme.Card);
+            license.Margin = new Padding(0, 0, Px(18), 0);
+            license.LinkClicked += (s, e) => { using var d = new LicenseDialog(); d.ShowDialog(this); };
+            var privacy = LicenseText.Link(L.T("Datenschutzerklärung"), LicenseText.PrivacyUrl, Theme.Card);
+            privacy.Margin = new Padding(0);
+            legal.Controls.Add(license);
+            legal.Controls.Add(privacy);
+            body.Controls.Add(legal);
 
             var bar = new FlowLayoutPanel
             {

@@ -1,0 +1,13 @@
+HPC Copy&Sync 2.2.0
+===================
+
+Lizenzbestimmungen im Setup
+- Vor der Installation zeigt das Setup jetzt die Lizenzbestimmungen: eine Kurzfassung
+  (Nutzung, Zusatzbedingungen, Haftung, Datensicherung, Datenschutz) auf Deutsch oder
+  Englisch, darunter der vollständige Lizenztext (GNU GPL, Version 3).
+- „Weiter“ geht erst, wenn „Ich stimme den Lizenzbestimmungen zu“ eingeschaltet ist.
+- Bei der stillen Installation (/still) gelten die Bestimmungen als angenommen.
+
+Über-Fenster
+- Neue Links „Lizenzbestimmungen“ (eigenes Fenster mit demselben Text) und
+  „Datenschutzerklärung“ (highlight-pc.de/datenschutz).

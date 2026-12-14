@@ -136,6 +136,7 @@ namespace RobocopyUI
         private ToggleSwitch tLaunch;
         private Segmented segLaunch;
         private int taskCount = -1;
+        private bool licenseAccepted;   // Lizenzbestimmungen bestätigt – erst dann geht es weiter
         public int Result { get; private set; } = 1;
         /// <summary>Der Benutzer hat die Sprache gewechselt – das Fenster wird in der anderen Sprache neu aufgebaut.</summary>
         public bool SwitchLanguage { get; private set; }
@@ -159,7 +160,7 @@ namespace RobocopyUI
             var header = new HeaderPanel(LoadLogo(), "Copy&Sync", uninstall ? L.T("Programm entfernen") : L.T("Kopieren · Verschieben · Synchronisieren – mit Original-Zeitstempeln"))
             { Badge = uninstall ? L.T("Deinstallation") : "Setup " + SetupEngine.Version };
 
-            rail = new StepRail(uninstall ? new[] { L.T("Entfernen"), L.T("Wird entfernt"), L.T("Fertig") } : new[] { L.T("Willkommen"), L.T("Optionen"), L.T("Installation"), L.T("Fertig") })
+            rail = new StepRail(uninstall ? new[] { L.T("Entfernen"), L.T("Wird entfernt"), L.T("Fertig") } : new[] { L.T("Willkommen"), L.T("Lizenz"), L.T("Optionen"), L.T("Installation"), L.T("Fertig") })
             { Footer = "Highlight PC\nBack to business!" };
 
             var bottom = new Panel { Dock = DockStyle.Bottom, Height = Px(64), BackColor = Theme.Surface };
@@ -210,17 +211,17 @@ namespace RobocopyUI
         {
             base.OnShown(e);
             if (uninstall) ShowPage(0);
-            else if (startAtInstall) { ShowPage(2); RunInstall(); }
+            else if (startAtInstall) { licenseAccepted = true; ShowPage(3); RunInstall(); }
             else ShowPage(0);
             if (!uninstall && taskCount < 0)
-                Task.Run(() => SetupEngine.CountTasks()).ContinueWith(t => { taskCount = t.Result; if (page == 1 && !working) ShowPage(1); },
+                Task.Run(() => SetupEngine.CountTasks()).ContinueWith(t => { taskCount = t.Result; if (page == 2 && !working) ShowPage(2); },
                     TaskScheduler.FromCurrentSynchronizationContext());
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             if (working) { e.Cancel = true; return; }
-            bool done = uninstall ? page == 2 : page == 3;
+            bool done = uninstall ? page == 2 : page == 4;
             if (!done && !handedOver && e.CloseReason == CloseReason.UserClosing &&
                 Ask(uninstall ? L.T("HPC Copy&Sync nicht entfernen und das Programm schließen?") : L.T("Die Installation abbrechen?")) != DialogResult.Yes)
             { e.Cancel = true; return; }
@@ -336,8 +337,9 @@ namespace RobocopyUI
             langLink.Visible = !uninstall && !startAtInstall && p == 0 && !working;
             if (uninstall) { if (p == 0) PageRemove(); else if (p == 1) PageProgress(); else PageDone(); }
             else if (p == 0) PageWelcome();
-            else if (p == 1) PageOptions();
-            else if (p == 2) PageProgress();
+            else if (p == 1) PageLicense();
+            else if (p == 2) PageOptions();
+            else if (p == 3) PageProgress();
             else PageDone();
             content.ResumeLayout();
             if (bNext.Visible) bNext.Focus();
@@ -362,6 +364,30 @@ namespace RobocopyUI
                 InfoBox(L.F("Der Programmordner heißt ab dieser Version „{0}“. Das Programm zieht dorthin um; der alte Ordner wird entfernt, Verknüpfungen und geplante Aufgaben werden umgestellt.", SetupEngine.FolderName), Theme.Primary);
             barNote.Text = L.T("Windows 10 oder 11 · .NET Framework 4.8 (in Windows enthalten)");
             SetButtons(L.T("Weiter"), false, true);
+        }
+
+        private void PageLicense()
+        {
+            Heading(L.T("Lizenzbestimmungen"));
+            Line(L.T("Bitte lesen Sie die Lizenzbestimmungen. Zum Installieren müssen Sie ihnen zustimmen."), Theme.Text, Theme.Regular(9.75f));
+            var box = LicenseText.Box(out _);
+            int h = content.ClientSize.Height - content.Padding.Bottom - Y - Px(48);
+            box.SetBounds(CX, Y, CW, Math.Max(Px(120), h));
+            content.Controls.Add(box);
+            Y = box.Bottom + Px(12);
+            var privacy = LicenseText.Link(L.T("Datenschutzerklärung"), LicenseText.PrivacyUrl, Color.White);
+            content.Controls.Add(privacy);
+            privacy.Location = new Point(CX + CW - privacy.PreferredSize.Width, Y + Px(2));
+            var accept = Toggle(L.T("Ich stimme den Lizenzbestimmungen zu"), null, licenseAccepted, v =>
+            {
+                licenseAccepted = v;
+                bNext.Enabled = v;
+                barNote.Text = v ? "" : L.T("„Weiter“ ist möglich, sobald Sie zugestimmt haben.");
+            });
+            accept.MaxWidth = privacy.Left - CX - Px(12);
+            SetButtons(L.T("Weiter"), true, true);
+            bNext.Enabled = licenseAccepted;
+            barNote.Text = licenseAccepted ? "" : L.T("„Weiter“ ist möglich, sobald Sie zugestimmt haben.");
         }
 
         private void PageOptions()
@@ -451,7 +477,7 @@ namespace RobocopyUI
 
         private void PageDone()
         {
-            rail.Current = uninstall ? 3 : 4;            // alle Schritte abgehakt
+            rail.Current = uninstall ? 3 : 5;            // alle Schritte abgehakt
             bool ok = notes.Count == 0;
             var mark = new BigMark(ok) { Location = new Point(CX, Y) };
             content.Controls.Add(mark);
@@ -531,8 +557,9 @@ namespace RobocopyUI
                 return;
             }
             if (page == 0) ShowPage(1);
-            else if (page == 1) StartInstall();
-            else if (page == 3)
+            else if (page == 1) { if (licenseAccepted) ShowPage(2); }
+            else if (page == 2) StartInstall();
+            else if (page == 4)
             {
                 if (tLaunch != null && tLaunch.Checked) SetupEngine.LaunchApp(Path.Combine(opt.Folder, SetupEngine.ExeName), segLaunch != null ? segLaunch.Selected : 0);
                 Close();
@@ -573,13 +600,13 @@ namespace RobocopyUI
             }
             if (!CloseRunning(opt.Folder)) return;
             if (existing != null && !SetupEngine.SameFolder(existing.Folder, opt.Folder) && !CloseRunning(existing.Folder)) return;
-            ShowPage(2);
+            ShowPage(3);
             RunInstall();
         }
 
         private async void RunInstall()
         {
-            if (!CheckFolder()) { ShowPage(1); return; }
+            if (!CheckFolder()) { ShowPage(2); return; }
             working = true;
             var prog = new Progress<(string text, double v)>(x => { AddStep(x.text); bar.Value = x.v; });
             IProgress<(string, double)> ip = prog;
@@ -595,7 +622,7 @@ namespace RobocopyUI
                 Result = 1;
             }
             working = false;
-            ShowPage(3);
+            ShowPage(4);
         }
 
         private async void StartUninstall()
