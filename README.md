@@ -34,12 +34,14 @@ Copy&Sync is a friendly graphical front end for `robocopy`, the reliable copy to
 
 ## Download
 
-Get the latest version from the [Releases page](../../releases/latest):
+Download the latest version directly:
 
 | File | Use it when … |
 | --- | --- |
-| `HPC-CopySync-Setup-x.y.z.exe` | you want to install the program (for all users or just for you) |
-| `HPC-CopySync-Portable-x.y.z.zip` | you want to run it without installing, e.g. from a USB stick |
+| [**Setup** (`HPC-CopySync-Setup-x.y.z.exe`)](https://highlight-pc.de/download/copy-sync/setup) | you want to install the program (for all users or just for you) |
+| [**Portable** (`HPC-CopySync-Portable-x.y.z.zip`)](https://highlight-pc.de/download/copy-sync/portable) | you want to run it without installing, e.g. from a USB stick |
+
+The links always lead to the newest file on the [Releases page](../../releases/latest) (via highlight-pc.de, which only counts the downloads – no cookies, no IP addresses stored).
 
 **Requirements:** Windows 10 or Windows 11. `robocopy` and the .NET Framework 4.8 are already part of these systems.
 
