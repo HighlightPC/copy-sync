@@ -45,7 +45,7 @@ Die Links führen immer zur neuesten Datei auf der [Releases-Seite](../../releas
 
 **Voraussetzung:** Windows 10 oder Windows 11. `robocopy` und das .NET Framework 4.8 sind dort bereits enthalten.
 
-**Prüfsumme und Virenprüfung (Setup 2.2.0):** SHA-256 `8ca55806bb4de0b488254df7f89ac1caea99157e0c7cde21300c06567078a180` · [Ergebnis bei VirusTotal](https://www.virustotal.com/gui/file/8ca55806bb4de0b488254df7f89ac1caea99157e0c7cde21300c06567078a180). Die Prüfsummen aller Dateien stehen in `SHA256SUMS.txt` beim Release.
+**Prüfsumme und Virenprüfung (Setup 2.3.0):** SHA-256 `241aeb50dd8874a19875a834f472dde03b4ea261e258347cd8a8ed4bc3feb088` · [Ergebnis bei VirusTotal](https://www.virustotal.com/gui/file/241aeb50dd8874a19875a834f472dde03b4ea261e258347cd8a8ed4bc3feb088). Die Prüfsummen aller Dateien stehen in `SHA256SUMS.txt` beim Release.
 
 > Die Downloads sind nicht signiert. Windows SmartScreen fragt deshalb beim ersten Start eventuell nach („Weitere Informationen“ › „Trotzdem ausführen“).
 
