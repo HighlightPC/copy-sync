@@ -18,6 +18,8 @@ namespace RobocopyUI
         public TaskOptions Options { get; private set; }
         /// <summary>Kennwort für „auch ohne Anmeldung“ – wird nur an die Aufgabenplanung übergeben, nie gespeichert.</summary>
         public string Password { get; private set; }
+        /// <summary>Quelle, Ziel oder Modus wurden im Dialog geändert – dann steht hier das geänderte Profil (sonst null).</summary>
+        public Settings ChangedJob { get; private set; }
 
         private static readonly (string Key, string Text)[] Kinds =
         {
@@ -27,6 +29,9 @@ namespace RobocopyUI
         };
         private static readonly string[] InstanceKeys = { "IgnoreNew", "Queue", "StopExisting" };
         private static readonly string[] NotifyKeys = { "Off", "Error", "Always" };
+        private static readonly string[] ReportKeys = { "", "Html", "Pdf", "Both" };
+        private static readonly string[] AttachKeys = { "Html", "Pdf", "Both" };
+        private static readonly string[] ModeKeys = { "Copy", "Move", "Mirror", "TwoWay" };
 
         private sealed class Page : Panel
         {
@@ -51,10 +56,14 @@ namespace RobocopyUI
         private readonly bool isAdmin;
         private readonly DateTime now;
         private readonly Segmented tabs;
-        private readonly Page[] pages = new Page[5];
+        private readonly Page[] pages = new Page[6];
         private int LabelW => Px(112);
         private int PageW => W - 2 * Pad;
 
+        // Auftrag (nur bei Aufgaben mit einem Profil)
+        private readonly Settings job;
+        private TextBox tbSrc, tbDst;
+        private Segmented segMode;
         // Zeitplan
         private TextBox tbName, tbDate, tbEvery, tbMonthDays, tbTimes, tbDelay, tbRepeat, tbRepeatFor, tbFrom, tbUntil;
         private HpcCombo cbKind, cbWeek, cbRepeatUnit;
@@ -76,11 +85,15 @@ namespace RobocopyUI
         private HpcCombo cbAfter;
         // Meldungen
         private Segmented segNotify;
-        private Segmented segMail;
+        private Segmented segMail, segAttach;
         private TextBox tbMailTo;
+        // Bericht
+        private Segmented segReport;
+        private TextBox tbReportDir;
         private ToggleSwitch tStay, tEvent, tWarn;
 
-        public TaskEditDialog(string what, TaskOptions options, IList<string> hints, bool isNew, string user, bool isAdmin, DateTime? at = null)
+        public TaskEditDialog(string what, TaskOptions options, IList<string> hints, bool isNew, string user, bool isAdmin,
+                              Settings job = null, DateTime? at = null)
             : base(isNew ? "Aufgabe planen" : "Aufgabe bearbeiten",
                    "Die Windows-Aufgabenplanung startet HPC Copy&Sync zur gewählten Zeit. Der Auftrag läuft ohne Rückfragen, danach schließt sich " +
                    "das Programm. Protokoll und Verlauf jedes Laufs stehen unter Ausführen › Geplante Aufgaben.", 760)
@@ -89,10 +102,25 @@ namespace RobocopyUI
             this.user = user; this.isAdmin = isAdmin; now = at ?? DateTime.Now;
             var spec = opts.Spec;
 
-            RowLabel("Auftrag", Y, Px(22));
-            var wl = AddText(what, Theme.Heading, Theme.SemiBold(9.5f), FieldX);
-            wl.Top += Px(2);
-            Y += Px(6);
+            this.job = job;
+            if (job != null)
+            {
+                // Ein Profil: Quelle, Ziel und Modus lassen sich hier direkt ändern
+                tbSrc = PathRow("Quelle", job.Source, "Quellordner auswählen");
+                tbDst = PathRow("Ziel", job.Destination, "Zielordner auswählen (z. B. auf dem Netzlaufwerk)");
+                RowLabel("Modus", Y, Px(38));
+                segMode = new Segmented(9.25f, "Kopieren", "Verschieben", "Synchronisieren", "Abgleichen") { Location = new Point(FieldX, Y + Px(1)) };
+                segMode.Selected = Math.Max(0, Array.IndexOf(ModeKeys, job.Mode));
+                Controls.Add(segMode);
+                Y = segMode.Bottom + Px(12);
+            }
+            else
+            {
+                RowLabel("Auftrag", Y, Px(22));
+                var wl = AddText(what, Theme.Heading, Theme.SemiBold(9.5f), FieldX);
+                wl.Top += Px(2);
+                Y += Px(6);
+            }
 
             RowLabel("Name", Y, Px(34));
             tbName = new TextBox { Text = spec.Name };
@@ -101,7 +129,7 @@ namespace RobocopyUI
             Controls.Add(fName);
             Y = fName.Bottom + Px(14);
 
-            tabs = new Segmented(9.25f, "Zeitplan", "Bedingungen", "Ausführung", "Vor und nach dem Lauf", "Meldungen") { Location = new Point(Pad, Y) };
+            tabs = new Segmented(9.25f, "Zeitplan", "Bedingungen", "Ausführung", "Vor und nach dem Lauf", "Meldungen", "Bericht") { Location = new Point(Pad, Y) };
             Controls.Add(tabs);
             Y = tabs.Bottom + Px(10);
 
@@ -116,6 +144,7 @@ namespace RobocopyUI
             BuildExecution(pages[2], spec);
             BuildBeforeAfter(pages[3]);
             BuildMessages(pages[4]);
+            BuildReport(pages[5]);
             foreach (var p in pages) p.Relayout();
 
             if (hints != null && hints.Count > 0)
@@ -131,11 +160,34 @@ namespace RobocopyUI
             Finish();
             SyncSchedule();
             Shown += (o, e) => { if (isNew) { tbName.Focus(); tbName.SelectAll(); } };
+            if (!isNew) ActiveControl = tbName;
         }
 
         // -----------------------------------------------------------------
         //  Bausteine
         // -----------------------------------------------------------------
+        private TextBox PathRow(string label, string path, string pickTitle)
+        {
+            RowLabel(label, Y, Px(34));
+            var tb = new TextBox { Text = path ?? "" };
+            var b = new FlatButton("Durchsuchen …", ButtonKind.Secondary, 120, 34);
+            var fb = new FieldBox(tb) { Anchor = AnchorStyles.Top | AnchorStyles.Left };
+            Controls.Add(fb); Controls.Add(b);
+            // Die Schaltfläche richtet ihre Breite nach dem Text – rechtsbündig mit dem Namensfeld, das Feld füllt den Rest
+            int Y0 = Y;
+            void Place() { b.Location = new Point(W - Pad - b.Width, Y0); fb.SetBounds(FieldX, Y0, b.Left - Px(8) - FieldX, Px(34)); }
+            b.SizeChanged += (s, e) => Place();
+            Place();
+            b.Click += (s, e) =>
+            {
+                string cur = tb.Text.Trim();
+                string p = FolderPicker.Pick(this, pickTitle, cur.Length > 0 && Directory.Exists(cur) ? cur : "");
+                if (!string.IsNullOrEmpty(p)) tb.Text = p;
+            };
+            Y = Y0 + Px(34) + Px(8);
+            return tb;
+        }
+
         private static Label T(string text, Color? color = null) => new Label
         {
             Text = text, AutoSize = true, UseMnemonic = false, ForeColor = color ?? Theme.Text, BackColor = Theme.Card,
@@ -450,16 +502,65 @@ namespace RobocopyUI
                     "(für alle Benutzer) ein; ohne sie erscheint der Eintrag unter der Quelle „.NET Runtime“.");
             segMail = new Segmented(9f, "Aus", "Bei Fehler", "Immer");
             segMail.Selected = Math.Max(0, Array.IndexOf(NotifyKeys, opts.MailWhen));
-            Row(p, "E-Mail", segMail, T("Bericht per E-Mail nach dem Lauf", Theme.Muted));
+            var lMailHint = T("Bericht per E-Mail nach dem Lauf", Theme.Muted);
+            var lAttach = T("Anhang");
+            lAttach.Margin = new Padding(Px(14), lAttach.Margin.Top, Px(2), 0);
+            segAttach = new Segmented(9f, "HTML", "PDF", "HTML + PDF");
+            segAttach.Selected = Math.Max(0, Array.IndexOf(AttachKeys, opts.MailAttach));
+            Row(p, "E-Mail", segMail, lMailHint, lAttach, segAttach);
             tbMailTo = Box(opts.MailTo, false);
             var rMailTo = Row(p, "Empfänger", F(tbMailTo, 0));
             rMailTo.Controls.OfType<FlowLayoutPanel>().First().Controls[0].Width = PageW - LabelW - Px(8);
             var mailInfo = Info(p, "Mehrere Empfänger mit ; trennen. Mit Ergebnis je Auftrag und dem Bericht als Anhang. " +
                                    "Postausgang einrichten: Extras › Einstellungen › E-Mail-Versand.").Parent;
-            void SyncMail() { p.Show(rMailTo, segMail.Selected > 0); p.Show(mailInfo, segMail.Selected > 0); p.Relayout(); }
+            void SyncMail()
+            {
+                bool on = segMail.Selected > 0;
+                lMailHint.Visible = !on; lAttach.Visible = on; segAttach.Visible = on;
+                p.Show(rMailTo, on); p.Show(mailInfo, on); p.Relayout();
+            }
             segMail.SelectedChanged += (s, e) => SyncMail();
             SyncMail();
-            Info(p, "Einen Bericht als PDF oder HTML nach jedem Lauf schaltet das Profil ein: Optionen › Protokoll › Bericht.");
+            Info(p, "Den Bericht zusätzlich als Datei ablegen: Reiter „Bericht“.");
+        }
+
+        // -----------------------------------------------------------------
+        //  Seite 6: Bericht
+        // -----------------------------------------------------------------
+        private void BuildReport(Page p)
+        {
+            segReport = new Segmented(9f, "Aus", "HTML", "PDF", "HTML + PDF");
+            segReport.Selected = Math.Max(0, Array.IndexOf(ReportKeys, opts.ReportWhat));
+            Row(p, "Bericht", segReport, T("nach jedem Lauf speichern", Theme.Muted));
+            tbReportDir = Box(opts.ReportDir, false);
+            var bDir = new FlatButton("Durchsuchen …", ButtonKind.Secondary, 120, 34) { Margin = new Padding(Px(8), Px(4), 0, 0) };
+            var rDir = Row(p, "Ordner", F(tbReportDir, 0), bDir);
+            rDir.Controls.OfType<FlowLayoutPanel>().First().Controls[0].Width = PageW - LabelW - bDir.Width - Px(20);
+            var dirInfo = Info(p, "Leer lassen = Ordner für Berichte aus dem Profil (Optionen › Protokoll › Bericht), sonst Dokumente › HPC CopySync Berichte.\n" +
+                                  "Netzwerkordner als UNC-Pfad angeben:  \\\\Server\\Freigabe\\Ordner").Parent;
+            var pdfWarn = Info(p, "Für PDF wird Microsoft Edge oder Google Chrome gebraucht – auf diesem Computer ist keins von beiden zu finden. " +
+                                  "Der Bericht wird dann ersatzweise als HTML gespeichert.", Theme.Warning).Parent;
+            Info(p, "Der Bericht ist der Sicherungsnachweis wie unter Datei › Bericht erstellen: Ergebnis, Dauer und Zahlen je Auftrag. Er steht danach " +
+                    "im Verlauf der Aufgabe (Bericht öffnen) und wird mit „Aufräumen“ (Vor und nach dem Lauf) gelöscht. Speichert das Profil schon einen " +
+                    "Bericht im selben Format, entsteht keiner doppelt. Ein Testlauf legt keinen Bericht ab.");
+            bool hasBrowser = PdfPrinter.FindBrowser() != null;
+            void Sync()
+            {
+                bool on = segReport.Selected > 0;
+                p.Show(rDir, on); p.Show(dirInfo, on);
+                p.Show(pdfWarn, !hasBrowser && (segReport.Selected >= 2 || (segMail.Selected > 0 && segAttach.Selected > 0)));
+                p.Relayout();
+            }
+            segReport.SelectedChanged += (s, e) => Sync();
+            segAttach.SelectedChanged += (s, e) => Sync();
+            segMail.SelectedChanged += (s, e) => Sync();
+            bDir.Click += (s, e) =>
+            {
+                string cur = Environment.ExpandEnvironmentVariables(tbReportDir.Text.Trim());
+                string pick = FolderPicker.Pick(this, "Ordner für die Berichte dieser Aufgabe", cur.Length > 0 && Directory.Exists(cur) ? cur : "");
+                if (!string.IsNullOrEmpty(pick)) tbReportDir.Text = pick;
+            };
+            Sync();
         }
 
         // -----------------------------------------------------------------
@@ -470,6 +571,43 @@ namespace RobocopyUI
             tabs.Selected = page;
             Warn(text);
             focus?.Focus();
+        }
+
+        /// <summary>Quelle, Ziel und Modus übernehmen. false = abgebrochen (Eingabe fehlt oder Rückfrage verneint).</summary>
+        private bool AcceptJob()
+        {
+            ChangedJob = null;
+            if (job == null) return true;
+            string src = tbSrc.Text.Trim().Trim('"'), dst = tbDst.Text.Trim().Trim('"');
+            string mode = ModeKeys[Math.Max(0, segMode.Selected)];
+            if (src.Length == 0) { Warn("Bitte einen Quellordner angeben."); tbSrc.Focus(); return false; }
+            if (dst.Length == 0) { Warn("Bitte einen Zielordner angeben."); tbDst.Focus(); return false; }
+            if (string.Equals(Robo.NormalizePath(src), Robo.NormalizePath(dst), StringComparison.OrdinalIgnoreCase))
+            { Warn("Quelle und Ziel sind derselbe Ordner."); tbDst.Focus(); return false; }
+            bool srcChanged = !string.Equals(src, job.Source ?? "", StringComparison.OrdinalIgnoreCase);
+            bool dstChanged = !string.Equals(dst, job.Destination ?? "", StringComparison.OrdinalIgnoreCase);
+            bool modeChanged = mode != job.Mode;
+            if (!srcChanged && !dstChanged && !modeChanged) return true;
+
+            // Was sich durch die Änderung verschärft, einmal nachfragen – die Aufgabe läuft später ohne Rückfrage
+            var notes = new List<string>();
+            foreach (var (p, changed) in new[] { (src, srcChanged), (dst, dstChanged) })
+            {
+                string n = Robo.NormalizePath(p);
+                if (changed && SchTasks.IsMappedNetworkDrive(n))
+                    notes.Add($"{n.Substring(0, 2)} ist ein verbundenes Netzlaufwerk. In geplanten Aufgaben ist es oft nicht verbunden – besser den UNC-Pfad verwenden (\\\\Server\\Freigabe\\Ordner).");
+            }
+            if (modeChanged && mode == "Mirror") notes.Add("Synchronisieren löscht im Ziel, was in der Quelle fehlt.");
+            if (modeChanged && mode == "Move") notes.Add("Verschieben löscht die Dateien in der Quelle.");
+            if (modeChanged && mode == "TwoWay") notes.Add("Abgleichen ändert beide Ordner – die neuere Datei gewinnt.");
+            if (notes.Count > 0 &&
+                HpcDialog.Show(this, "Auftrag geändert", string.Join("\n\n", notes) + "\n\nDie Aufgabe läuft ohne Rückfrage. Trotzdem speichern?",
+                               MessageBoxIcon.Warning, MessageBoxButtons.YesNo, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return false;
+
+            var changedJob = job.Clone();
+            changedJob.Source = src; changedJob.Destination = dst; changedJob.Mode = mode;
+            ChangedJob = changedJob;
+            return true;
         }
 
         private void Accept()
@@ -509,6 +647,7 @@ namespace RobocopyUI
             opts.StayOpenOnError = tStay.Checked; opts.EventLog = tEvent.Checked; opts.WarnOnStart = tWarn.Checked;
             opts.MailWhen = NotifyKeys[segMail.Selected];
             opts.MailTo = tbMailTo.Text.Trim();
+            opts.MailAttach = AttachKeys[Math.Max(0, segAttach.Selected)];
             if (opts.MailWhen != "Off")
             {
                 var to = Mailer.SplitRecipients(opts.MailTo, out var bad);
@@ -517,8 +656,18 @@ namespace RobocopyUI
                 if (!MailSettings.Load().Configured)
                 { Fail(4, "E-Mail: Der Postausgang ist noch nicht eingerichtet.\n\nBitte zuerst Extras › Einstellungen › E-Mail-Versand – dort lässt sich auch eine Testmail senden."); return; }
             }
+            opts.ReportWhat = ReportKeys[Math.Max(0, segReport.Selected)];
+            opts.ReportDir = tbReportDir.Text.Trim().Trim('"');
+            if (opts.ReportWhat.Length > 0 && opts.ReportDir.Length > 0)
+            {
+                string d = Environment.ExpandEnvironmentVariables(opts.ReportDir);
+                bool rooted = d.StartsWith("\\\\") || (d.Length > 2 && d[1] == ':' && (d[2] == '\\' || d[2] == '/'));
+                if (!rooted || d.IndexOfAny(Path.GetInvalidPathChars()) >= 0)
+                { Fail(5, "Bericht: Bitte den Ordner vollständig angeben, z. B.  D:\\Berichte  oder  \\\\Server\\Freigabe\\Berichte – oder leer lassen.", tbReportDir); return; }
+            }
             if (s.WithoutLogon && opts.AfterAction == "Lock") { Fail(3, "„Computer sperren“ geht nur, wenn die Aufgabe in der eigenen Anmeldung läuft."); return; }
 
+            if (!AcceptJob()) return;
             Options = opts;
             Password = s.WithoutLogon ? tbPass.Text : null;
             DialogResult = DialogResult.OK;

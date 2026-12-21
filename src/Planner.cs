@@ -505,6 +505,10 @@ namespace RobocopyUI
         [DataMember] public bool StayOpenOnError, EventLog, WarnOnStart;
         [DataMember] public string MailWhen;          // Bericht per E-Mail: Off | Error | Always
         [DataMember] public string MailTo;            // Empfänger, getrennt durch ; oder ,
+        [DataMember] public string MailAttach;        // Anhang der E-Mail: Html | Pdf | Both
+        // Bericht
+        [DataMember] public string ReportWhat;        // nach jedem Lauf speichern: "" (keiner) | Html | Pdf | Both
+        [DataMember] public string ReportDir;         // Ordner dafür ("" = Berichtordner des Profils)
 
         public static readonly (string Key, string Text)[] AfterItems =
         {
@@ -522,6 +526,7 @@ namespace RobocopyUI
         {
             Spec ??= new ScheduleSpec(); Profiles ??= new List<string>(); User ??= "";
             PreCommand ??= ""; PostCommand ??= ""; AfterAction ??= "None"; Notify ??= "Error"; MailWhen ??= "Off"; MailTo ??= "";
+            MailAttach ??= "Html"; ReportWhat ??= ""; ReportDir ??= "";
         }
 
         private void SetDefaults()
@@ -530,6 +535,16 @@ namespace RobocopyUI
             WaitMinutes = 0; MinFreeGB = 0; RetryCount = 0; RetryMinutes = 10;
             PreCommand = ""; PostCommand = ""; PreMustSucceed = true; AfterAction = "None"; AfterOnlyOk = true; KeepDays = 90;
             Notify = "Error"; StayOpenOnError = false; EventLog = false; WarnOnStart = true; MailWhen = "Off"; MailTo = "";
+            MailAttach = "Html"; ReportWhat = ""; ReportDir = "";
+        }
+
+        /// <summary>Formate zu „Html“, „Pdf“ oder „Both“ – in dieser Reihenfolge („“ = keins).</summary>
+        public static List<string> Formats(string what)
+        {
+            var l = new List<string>();
+            if (what == "Html" || what == "Both") l.Add("Html");
+            if (what == "Pdf" || what == "Both") l.Add("Pdf");
+            return l;
         }
 
         public static string SafeName(string name)
@@ -610,6 +625,7 @@ namespace RobocopyUI
         [DataMember] public string Start;             // yyyy-MM-dd HH:mm:ss
         [DataMember] public int Seconds, ExitCode, Attempt;
         [DataMember] public string Status, Log, Report;
+        [DataMember] public string Report2;           // zweiter Bericht, wenn HTML und PDF gespeichert wurden
         [DataMember] public long Copied, Bytes, Failed;
         [DataMember] public bool DryRun;
 
