@@ -1681,7 +1681,6 @@
   "Testlauf – es wurde nichts verändert.": "Test run – nothing was changed.",
   "Versand über": "Sent via",
   "in Ordnung": "OK",
-  "Gesendet von HPC Copy&Sync {0}": "Sent by HPC Copy&Sync {0}",
   "Leeren": "Clear",
   "Ausgabe leeren": "Clear output",
   "Ausgabe geleert – Protokolldateien und Berichte bleiben erhalten.": "Output cleared – log files and reports are kept.",
@@ -1729,6 +1728,23 @@
   "{0} nur im Ziel vorhanden (bleiben erhalten)": "{0} only in the destination (kept)",
   "über WebDAV verbunden": "connected via WebDAV",
   "ist verbunden – aber über WebDAV, nicht über SMB.": "is connected – but via WebDAV, not SMB.",
-  "Achtung: Die Verbindung läuft über WebDAV, nicht über SMB – Port 445 zu {0} ist von diesem Computer aus offenbar nicht erreichbar, Windows ist deshalb auf WebDAV ausgewichen. Darüber kopiert Windows langsam und nur Dateien bis {1} (höchstens 4 GB); größere scheitern mit Fehler 223.": "Note: the connection runs via WebDAV, not SMB – port 445 to {0} apparently cannot be reached from this computer, so Windows fell back to WebDAV. Over it Windows copies slowly and only files up to {1} (at most 4 GB); larger ones fail with error 223."
+  "Achtung: Die Verbindung läuft über WebDAV, nicht über SMB – Port 445 zu {0} ist von diesem Computer aus offenbar nicht erreichbar, Windows ist deshalb auf WebDAV ausgewichen. Darüber kopiert Windows langsam und nur Dateien bis {1} (höchstens 4 GB); größere scheitern mit Fehler 223.": "Note: the connection runs via WebDAV, not SMB – port 445 to {0} apparently cannot be reached from this computer, so Windows fell back to WebDAV. Over it Windows copies slowly and only files up to {1} (at most 4 GB); larger ones fail with error 223.",
+  "Anhang": "Attachment",
+  "HTML": "HTML",
+  "PDF": "PDF",
+  "HTML + PDF": "HTML + PDF",
+  "nach jedem Lauf speichern": "save after each run",
+  "Leer lassen = Ordner für Berichte aus dem Profil (Optionen › Protokoll › Bericht), sonst Dokumente › HPC CopySync Berichte.\nNetzwerkordner als UNC-Pfad angeben:  \\\\Server\\Freigabe\\Ordner": "Leave empty = report folder of the profile (Options › Log › Report), otherwise Documents › HPC CopySync Berichte.\nEnter network folders as a UNC path:  \\\\Server\\Share\\Folder",
+  "Für PDF wird Microsoft Edge oder Google Chrome gebraucht – auf diesem Computer ist keins von beiden zu finden. Der Bericht wird dann ersatzweise als HTML gespeichert.": "PDF needs Microsoft Edge or Google Chrome – neither was found on this computer. The report is then saved as HTML instead.",
+  "Der Bericht ist der Sicherungsnachweis wie unter Datei › Bericht erstellen: Ergebnis, Dauer und Zahlen je Auftrag. Er steht danach im Verlauf der Aufgabe (Bericht öffnen) und wird mit „Aufräumen“ (Vor und nach dem Lauf) gelöscht. Speichert das Profil schon einen Bericht im selben Format, entsteht keiner doppelt. Ein Testlauf legt keinen Bericht ab.": "The report is the backup record as in File › Create report: result, duration and figures per job. It is then listed in the task history (Open report) and deleted by “Clean up” (Before and after the run). If the profile already saves a report in the same format, no duplicate is created. A test run does not save a report.",
+  "Den Bericht zusätzlich als Datei ablegen: Reiter „Bericht“.": "To also save the report as a file: tab “Report”.",
+  "Ordner für die Berichte dieser Aufgabe": "Folder for this task's reports",
+  "Bericht: Bitte den Ordner vollständig angeben, z. B.  D:\\Berichte  oder  \\\\Server\\Freigabe\\Berichte – oder leer lassen.": "Report: please enter the full folder, e.g.  D:\\Reports  or  \\\\Server\\Share\\Reports – or leave it empty.",
+  "PDF-Bericht wird erstellt …": "Creating PDF report …",
+  "Bericht wird gespeichert …": "Saving report …",
+  "Bericht für die E-Mail wird vorbereitet …": "Preparing report for the e-mail …",
+  "PDF-Bericht für die E-Mail wird erstellt …": "Creating PDF report for the e-mail …",
+  "Der PDF-Bericht konnte nicht erstellt werden – angehängt ist der Bericht als HTML.": "The PDF report could not be created – the report is attached as HTML.",
+  "Nicht alle Berichte passen in den Anhang – alle Berichte stehen im Verlauf der Aufgabe.": "Not all reports fit into the attachment – all reports are listed in the task history."
  }
 }

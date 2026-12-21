@@ -126,6 +126,51 @@ namespace RobocopyUI.Tests
             Assert.Equal("Off", new TaskOptions().MailWhen);
         }
 
+        [Test]
+        public static void Aufgabe_ohne_Berichtsangaben_speichert_keinen_Bericht()
+        {
+            // Aufgaben bis 2.2 kennen Bericht und Anhang-Format nicht: kein eigener Bericht, Anhang wie bisher als HTML
+            var ser = new DataContractJsonSerializer(typeof(TaskOptions));
+            var t = (TaskOptions)ser.ReadObject(new MemoryStream(Encoding.UTF8.GetBytes(@"{""MailWhen"":""Always"",""MailTo"":""a@b.de""}")));
+            Assert.Equal("", t.ReportWhat);
+            Assert.Equal("", t.ReportDir);
+            Assert.Equal("Html", t.MailAttach);
+            Assert.Equal(0, TaskOptions.Formats(t.ReportWhat).Count);
+            Assert.Equal("Html", new TaskOptions().MailAttach);
+        }
+
+        [Test]
+        public static void Berichtsformate_HTML_PDF_oder_beide()
+        {
+            Assert.Equal("Html", string.Join("+", TaskOptions.Formats("Html")));
+            Assert.Equal("Pdf", string.Join("+", TaskOptions.Formats("Pdf")));
+            Assert.Equal("Html+Pdf", string.Join("+", TaskOptions.Formats("Both")));
+            Assert.Equal(0, TaskOptions.Formats(null).Count);
+            Assert.Equal(0, TaskOptions.Formats("Unsinn").Count);
+
+            // Wahl bleibt beim Speichern und Laden erhalten
+            var o = new TaskOptions { ReportWhat = "Both", ReportDir = @"\\NAS\Berichte", MailAttach = "Pdf" };
+            var c = o.Clone();
+            Assert.Equal("Both", c.ReportWhat);
+            Assert.Equal(@"\\NAS\Berichte", c.ReportDir);
+            Assert.Equal("Pdf", c.MailAttach);
+        }
+
+        [Test]
+        public static void Verlauf_merkt_sich_zweiten_Bericht()
+        {
+            string f = Path.Combine(Path.GetTempPath(), "hpc-verlauf-" + Guid.NewGuid().ToString("N") + ".json");
+            try
+            {
+                TaskHistory.Append(f, new TaskRun { Start = "2026-12-21 10:00:00", Report = @"C:\B\a.pdf", Report2 = @"C:\B\a.html" });
+                var r = TaskHistory.Load(f).Last;
+                Assert.Equal(@"C:\B\a.pdf", r.Report);
+                Assert.Equal(@"C:\B\a.html", r.Report2);
+                Assert.True(TaskHistory.IsOutputFile(r.Report2));
+            }
+            finally { File.Delete(f); }
+        }
+
         // ---------------------------------------------------------------- Versand an einen kleinen Test-Server
 
         /// <summary>Minimaler SMTP-Server (ohne Verschlüsselung) – nimmt genau eine Nachricht an.</summary>

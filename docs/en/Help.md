@@ -381,6 +381,7 @@ The other tabs are optional:
 - **Execution** – e.g. also run when nobody is logged on, or with highest privileges. A task with highest privileges is sealed: if its profile is changed later, it no longer starts until you save the task again under **Scheduled tasks › Edit**. This protects against another program secretly redirecting the task.
 - **Before and after the run** – your own commands, shut down afterwards.
 - **Notifications** – a message when something went wrong, an entry in the event log and a **report by e-mail** (see below).
+- **Report** – save a backup record as **HTML**, **PDF** or **both** after each run, optionally in a folder of its own (empty = the profile's report folder). The reports are listed in the task **history** and deleted by **Clean up**. PDF needs Microsoft Edge or Google Chrome; without either, HTML is saved.
 
 **Run › Scheduled tasks** (Ctrl+G) shows all tasks with the next run and the last result:
 
@@ -398,9 +399,9 @@ Here you can edit tasks, start them right away, pause, duplicate and delete them
    - **SMTP server** for all other providers: enter SMTP server, port 587, user, password and sender. The password is kept by the Windows Credential Manager. Port 465 is not supported.
 
    Then send a **test message**. It looks like the later reports: a coloured header with the result, the details below as an overview.
-2. In the task under **Notifications › E-mail**, choose **On error** or **Always** and enter the **recipients** (separate several with `;`).
+2. In the task under **Notifications › E-mail**, choose **On error** or **Always**, as **attachment** **HTML**, **PDF** or **HTML + PDF**, and enter the **recipients** (separate several with `;`).
 
-The subject names the task, the result and the computer; the text lists source, destination, copied files, errors and verification for each job. The report is attached as an HTML file – or as a PDF if the profile saves a PDF report. If sending fails, the reason is in the task's log and in the diagnostic log.
+The subject names the task, the result and the computer; the text lists source, destination, copied files, errors and verification for each job. The report is attached in the chosen format. If it was already saved (tab **Report** or the profile), exactly that file is attached. If sending fails, the reason is in the task's log and in the diagnostic log.
 
 > [!NOTE]
 > If the task runs under a different Windows account than the one you set up e-mail with, sign in again under that account (or store the password there). With Microsoft 365, an administrator may have to approve the app once for the organisation. If you want to use your own app registration, see [EMAIL-OAUTH.md](https://github.com/HighlightPC/copy-sync/blob/main/docs/EMAIL-OAUTH.md).

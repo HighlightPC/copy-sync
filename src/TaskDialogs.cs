@@ -27,6 +27,8 @@ namespace RobocopyUI
         };
         private static readonly string[] InstanceKeys = { "IgnoreNew", "Queue", "StopExisting" };
         private static readonly string[] NotifyKeys = { "Off", "Error", "Always" };
+        private static readonly string[] ReportKeys = { "", "Html", "Pdf", "Both" };
+        private static readonly string[] AttachKeys = { "Html", "Pdf", "Both" };
 
         private sealed class Page : Panel
         {
@@ -51,7 +53,7 @@ namespace RobocopyUI
         private readonly bool isAdmin;
         private readonly DateTime now;
         private readonly Segmented tabs;
-        private readonly Page[] pages = new Page[5];
+        private readonly Page[] pages = new Page[6];
         private int LabelW => Px(112);
         private int PageW => W - 2 * Pad;
 
@@ -76,8 +78,11 @@ namespace RobocopyUI
         private HpcCombo cbAfter;
         // Meldungen
         private Segmented segNotify;
-        private Segmented segMail;
+        private Segmented segMail, segAttach;
         private TextBox tbMailTo;
+        // Bericht
+        private Segmented segReport;
+        private TextBox tbReportDir;
         private ToggleSwitch tStay, tEvent, tWarn;
 
         public TaskEditDialog(string what, TaskOptions options, IList<string> hints, bool isNew, string user, bool isAdmin, DateTime? at = null)
@@ -101,7 +106,7 @@ namespace RobocopyUI
             Controls.Add(fName);
             Y = fName.Bottom + Px(14);
 
-            tabs = new Segmented(9.25f, "Zeitplan", "Bedingungen", "Ausführung", "Vor und nach dem Lauf", "Meldungen") { Location = new Point(Pad, Y) };
+            tabs = new Segmented(9.25f, "Zeitplan", "Bedingungen", "Ausführung", "Vor und nach dem Lauf", "Meldungen", "Bericht") { Location = new Point(Pad, Y) };
             Controls.Add(tabs);
             Y = tabs.Bottom + Px(10);
 
@@ -116,6 +121,7 @@ namespace RobocopyUI
             BuildExecution(pages[2], spec);
             BuildBeforeAfter(pages[3]);
             BuildMessages(pages[4]);
+            BuildReport(pages[5]);
             foreach (var p in pages) p.Relayout();
 
             if (hints != null && hints.Count > 0)
@@ -450,16 +456,65 @@ namespace RobocopyUI
                     "(für alle Benutzer) ein; ohne sie erscheint der Eintrag unter der Quelle „.NET Runtime“.");
             segMail = new Segmented(9f, "Aus", "Bei Fehler", "Immer");
             segMail.Selected = Math.Max(0, Array.IndexOf(NotifyKeys, opts.MailWhen));
-            Row(p, "E-Mail", segMail, T("Bericht per E-Mail nach dem Lauf", Theme.Muted));
+            var lMailHint = T("Bericht per E-Mail nach dem Lauf", Theme.Muted);
+            var lAttach = T("Anhang");
+            lAttach.Margin = new Padding(Px(14), lAttach.Margin.Top, Px(2), 0);
+            segAttach = new Segmented(9f, "HTML", "PDF", "HTML + PDF");
+            segAttach.Selected = Math.Max(0, Array.IndexOf(AttachKeys, opts.MailAttach));
+            Row(p, "E-Mail", segMail, lMailHint, lAttach, segAttach);
             tbMailTo = Box(opts.MailTo, false);
             var rMailTo = Row(p, "Empfänger", F(tbMailTo, 0));
             rMailTo.Controls.OfType<FlowLayoutPanel>().First().Controls[0].Width = PageW - LabelW - Px(8);
             var mailInfo = Info(p, "Mehrere Empfänger mit ; trennen. Mit Ergebnis je Auftrag und dem Bericht als Anhang. " +
                                    "Postausgang einrichten: Extras › Einstellungen › E-Mail-Versand.").Parent;
-            void SyncMail() { p.Show(rMailTo, segMail.Selected > 0); p.Show(mailInfo, segMail.Selected > 0); p.Relayout(); }
+            void SyncMail()
+            {
+                bool on = segMail.Selected > 0;
+                lMailHint.Visible = !on; lAttach.Visible = on; segAttach.Visible = on;
+                p.Show(rMailTo, on); p.Show(mailInfo, on); p.Relayout();
+            }
             segMail.SelectedChanged += (s, e) => SyncMail();
             SyncMail();
-            Info(p, "Einen Bericht als PDF oder HTML nach jedem Lauf schaltet das Profil ein: Optionen › Protokoll › Bericht.");
+            Info(p, "Den Bericht zusätzlich als Datei ablegen: Reiter „Bericht“.");
+        }
+
+        // -----------------------------------------------------------------
+        //  Seite 6: Bericht
+        // -----------------------------------------------------------------
+        private void BuildReport(Page p)
+        {
+            segReport = new Segmented(9f, "Aus", "HTML", "PDF", "HTML + PDF");
+            segReport.Selected = Math.Max(0, Array.IndexOf(ReportKeys, opts.ReportWhat));
+            Row(p, "Bericht", segReport, T("nach jedem Lauf speichern", Theme.Muted));
+            tbReportDir = Box(opts.ReportDir, false);
+            var bDir = new FlatButton("Durchsuchen …", ButtonKind.Secondary, 120, 34) { Margin = new Padding(Px(8), Px(4), 0, 0) };
+            var rDir = Row(p, "Ordner", F(tbReportDir, 0), bDir);
+            rDir.Controls.OfType<FlowLayoutPanel>().First().Controls[0].Width = PageW - LabelW - bDir.Width - Px(20);
+            var dirInfo = Info(p, "Leer lassen = Ordner für Berichte aus dem Profil (Optionen › Protokoll › Bericht), sonst Dokumente › HPC CopySync Berichte.\n" +
+                                  "Netzwerkordner als UNC-Pfad angeben:  \\\\Server\\Freigabe\\Ordner").Parent;
+            var pdfWarn = Info(p, "Für PDF wird Microsoft Edge oder Google Chrome gebraucht – auf diesem Computer ist keins von beiden zu finden. " +
+                                  "Der Bericht wird dann ersatzweise als HTML gespeichert.", Theme.Warning).Parent;
+            Info(p, "Der Bericht ist der Sicherungsnachweis wie unter Datei › Bericht erstellen: Ergebnis, Dauer und Zahlen je Auftrag. Er steht danach " +
+                    "im Verlauf der Aufgabe (Bericht öffnen) und wird mit „Aufräumen“ (Vor und nach dem Lauf) gelöscht. Speichert das Profil schon einen " +
+                    "Bericht im selben Format, entsteht keiner doppelt. Ein Testlauf legt keinen Bericht ab.");
+            bool hasBrowser = PdfPrinter.FindBrowser() != null;
+            void Sync()
+            {
+                bool on = segReport.Selected > 0;
+                p.Show(rDir, on); p.Show(dirInfo, on);
+                p.Show(pdfWarn, !hasBrowser && (segReport.Selected >= 2 || (segMail.Selected > 0 && segAttach.Selected > 0)));
+                p.Relayout();
+            }
+            segReport.SelectedChanged += (s, e) => Sync();
+            segAttach.SelectedChanged += (s, e) => Sync();
+            segMail.SelectedChanged += (s, e) => Sync();
+            bDir.Click += (s, e) =>
+            {
+                string cur = Environment.ExpandEnvironmentVariables(tbReportDir.Text.Trim());
+                string pick = FolderPicker.Pick(this, "Ordner für die Berichte dieser Aufgabe", cur.Length > 0 && Directory.Exists(cur) ? cur : "");
+                if (!string.IsNullOrEmpty(pick)) tbReportDir.Text = pick;
+            };
+            Sync();
         }
 
         // -----------------------------------------------------------------
@@ -509,6 +564,7 @@ namespace RobocopyUI
             opts.StayOpenOnError = tStay.Checked; opts.EventLog = tEvent.Checked; opts.WarnOnStart = tWarn.Checked;
             opts.MailWhen = NotifyKeys[segMail.Selected];
             opts.MailTo = tbMailTo.Text.Trim();
+            opts.MailAttach = AttachKeys[Math.Max(0, segAttach.Selected)];
             if (opts.MailWhen != "Off")
             {
                 var to = Mailer.SplitRecipients(opts.MailTo, out var bad);
@@ -516,6 +572,15 @@ namespace RobocopyUI
                 if (bad.Count > 0) { Fail(4, "E-Mail: Keine gültige Adresse: " + string.Join(", ", bad), tbMailTo); return; }
                 if (!MailSettings.Load().Configured)
                 { Fail(4, "E-Mail: Der Postausgang ist noch nicht eingerichtet.\n\nBitte zuerst Extras › Einstellungen › E-Mail-Versand – dort lässt sich auch eine Testmail senden."); return; }
+            }
+            opts.ReportWhat = ReportKeys[Math.Max(0, segReport.Selected)];
+            opts.ReportDir = tbReportDir.Text.Trim().Trim('"');
+            if (opts.ReportWhat.Length > 0 && opts.ReportDir.Length > 0)
+            {
+                string d = Environment.ExpandEnvironmentVariables(opts.ReportDir);
+                bool rooted = d.StartsWith("\\\\") || (d.Length > 2 && d[1] == ':' && (d[2] == '\\' || d[2] == '/'));
+                if (!rooted || d.IndexOfAny(Path.GetInvalidPathChars()) >= 0)
+                { Fail(5, "Bericht: Bitte den Ordner vollständig angeben, z. B.  D:\\Berichte  oder  \\\\Server\\Freigabe\\Berichte – oder leer lassen.", tbReportDir); return; }
             }
             if (s.WithoutLogon && opts.AfterAction == "Lock") { Fail(3, "„Computer sperren“ geht nur, wenn die Aufgabe in der eigenen Anmeldung läuft."); return; }
 

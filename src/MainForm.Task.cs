@@ -615,6 +615,9 @@ namespace RobocopyUI
 
             string logFile = WriteRunLog(logName, fromLine, started, name);
 
+            // Bericht(e) der Aufgabe – zusätzlich zu einem Bericht, den das Profil selbst speichert
+            var reports = await WriteTaskReports(t, recs, started);
+
             // Verlauf
             try
             {
@@ -622,14 +625,16 @@ namespace RobocopyUI
                 TaskHistory.Append(TaskOptions.HistoryFor(TaskProfileDir, name), new TaskRun
                 {
                     Start = started.ToString("yyyy-MM-dd HH:mm:ss"), Seconds = (int)Math.Round((DateTime.Now - started).TotalSeconds),
-                    ExitCode = res.Worst, Attempt = taskAttempts, Status = summary, Log = logFile ?? "", Report = lastAutoReport ?? "",
+                    ExitCode = res.Worst, Attempt = taskAttempts, Status = summary, Log = logFile ?? "",
+                    Report = reports.FirstOrDefault(IsPdf) ?? reports.FirstOrDefault() ?? "",
+                    Report2 = reports.Count > 1 ? reports.FirstOrDefault(f => !IsPdf(f)) ?? "" : "",
                     Copied = copied, Bytes = bytes, Failed = failed, DryRun = cli.DryRun
                 });
             }
             catch (Exception ex) { Log(">>> Der Verlauf konnte nicht gespeichert werden: " + ex.Message); }
 
             // Bericht per E-Mail (auch nach einem Abbruch – gerade dann soll jemand davon erfahren)
-            if (Mailer.ShouldSend(t.MailWhen, ok && !userStop)) await SendTaskMail(t, res, recs, summary, started);
+            if (Mailer.ShouldSend(t.MailWhen, ok && !userStop)) await SendTaskMail(t, res, recs, summary, started, reports);
             FlushOutput();
             if (closeWhenDone) return false;
 
@@ -662,8 +667,45 @@ namespace RobocopyUI
             return stay;
         }
 
-        /// <summary>E-Mail mit Ergebnis und Bericht (HTML, oder der automatisch gespeicherte PDF-Bericht) an die Empfänger der Aufgabe.</summary>
-        private async Task SendTaskMail(TaskOptions t, JobsResult res, List<RunRecord> recs, string summary, DateTime started)
+        private static bool IsPdf(string f) => string.Equals(Path.GetExtension(f ?? ""), ".pdf", StringComparison.OrdinalIgnoreCase);
+        private static bool SameKind(string f, string format) => IsPdf(f) == (format == "Pdf");
+
+        /// <summary>
+        /// Speichert die Berichte, die in der Aufgabe gewählt sind (HTML, PDF oder beides). Ein Format, das das Profil schon
+        /// gespeichert hat, wird nicht doppelt erstellt. Rückgabe: alle Berichte dieses Laufs, auch der aus dem Profil.
+        /// </summary>
+        private async Task<List<string>> WriteTaskReports(TaskOptions t, List<RunRecord> recs, DateTime started)
+        {
+            var saved = new List<string>();
+            if (!string.IsNullOrEmpty(lastAutoReport) && File.Exists(lastAutoReport)) saved.Add(lastAutoReport);
+            var runs = recs.Where(r => !r.DryRun).ToList();
+            var formats = TaskOptions.Formats(t.ReportWhat);
+            if (runs.Count == 0 || formats.Count == 0) return saved;
+
+            string folder = (t.ReportDir ?? "").Trim().Length > 0
+                ? Robo.NormalizePath(Environment.ExpandEnvironmentVariables(t.ReportDir.Trim()))
+                : runs.Select(r => r.ReportFolder).FirstOrDefault(f => !string.IsNullOrEmpty(f)) ?? AppPaths.Reports;
+            string baseName = Path.Combine(folder, $"{started:yyyy-MM-dd_HH-mm-ss} {SafeName(t.Spec.Name)}");
+            var info = new ReportInfo { Author = Environment.UserName, AppName = AppName, AppVersion = AppVer, Logo = LogoBytes(), Title = "Sicherungsnachweis" };
+            foreach (var fmt in formats)
+            {
+                if (saved.Any(f => SameKind(f, fmt))) continue;
+                SetStatus(fmt == "Pdf" ? "PDF-Bericht wird erstellt …" : "Bericht wird gespeichert …");
+                try
+                {
+                    var (file, note) = await WriteReport(baseName + (fmt == "Pdf" ? ".pdf" : ".html"), fmt, info, runs);
+                    if (!saved.Contains(file, StringComparer.OrdinalIgnoreCase)) saved.Add(file);
+                    Log(">>> Bericht gespeichert: " + file);
+                    if (note != null) Log(">>> " + note);
+                }
+                catch (Exception ex) { Log(">>> Bericht konnte nicht gespeichert werden: " + ex.Message); }
+            }
+            FlushOutput();
+            return saved;
+        }
+
+        /// <summary>E-Mail mit Ergebnis und Bericht (HTML, PDF oder beides – wie in der Aufgabe gewählt) an die Empfänger der Aufgabe.</summary>
+        private async Task SendTaskMail(TaskOptions t, JobsResult res, List<RunRecord> recs, string summary, DateTime started, List<string> reports)
         {
             var to = Mailer.SplitRecipients(t.MailTo, out _);
             var ms = MailSettings.Load();
@@ -672,26 +714,40 @@ namespace RobocopyUI
                 Log(">>> E-Mail: nicht gesendet – " + (to.Count == 0 ? "kein Empfänger angegeben." : "der Postausgang ist nicht eingerichtet (Extras › Einstellungen › Bericht und E-Mail)."));
                 return;
             }
-            SetStatus("Bericht wird per E-Mail gesendet …");
+            SetStatus("Bericht für die E-Mail wird vorbereitet …");
             FlushOutput();
-            string tmp = null, note = null;
+            string tmpDir = null, note = null;
             var attach = new List<string>();
-            try
+            long limit = Mailer.AttachmentLimit(ms), total = 0;
+            bool tooBig = false;
+            foreach (var fmt in TaskOptions.Formats(t.MailAttach))
             {
-                if (!string.IsNullOrEmpty(lastAutoReport) && File.Exists(lastAutoReport) && new FileInfo(lastAutoReport).Length <= Mailer.AttachmentLimit(ms))
-                    attach.Add(lastAutoReport);
-                else if (recs.Count > 0)
+                if (attach.Any(f => SameKind(f, fmt))) continue;
+                try
                 {
-                    var info = new ReportInfo { Author = Environment.UserName, AppName = AppName, AppVersion = AppVer, Logo = LogoBytes(), Title = "Sicherungsnachweis" };
-                    string dir = Path.Combine(Path.GetTempPath(), "HPC-CopySync-Mail-" + Guid.NewGuid().ToString("N").Substring(0, 8));
-                    Directory.CreateDirectory(dir);
-                    tmp = Path.Combine(dir, $"{started:yyyy-MM-dd_HH-mm} {SafeName(t.Spec.Name)}.html");
-                    File.WriteAllText(tmp, ReportBuilder.Html(recs, info), new System.Text.UTF8Encoding(true));
-                    if (new FileInfo(tmp).Length <= Mailer.AttachmentLimit(ms)) attach.Add(tmp);
-                    else note = "Der Bericht ist zu groß für den Anhang – er steht im Verlauf der Aufgabe.";
+                    // Schon gespeicherten Bericht anhängen, sonst einen nur für die E-Mail erstellen
+                    string file = reports.FirstOrDefault(f => SameKind(f, fmt) && File.Exists(f));
+                    if (file == null && recs.Count > 0)
+                    {
+                        if (tmpDir == null) { tmpDir = Path.Combine(Path.GetTempPath(), "HPC-CopySync-Mail-" + Guid.NewGuid().ToString("N").Substring(0, 8)); Directory.CreateDirectory(tmpDir); }
+                        var info = new ReportInfo { Author = Environment.UserName, AppName = AppName, AppVersion = AppVer, Logo = LogoBytes(), Title = "Sicherungsnachweis" };
+                        if (fmt == "Pdf") SetStatus("PDF-Bericht für die E-Mail wird erstellt …");
+                        var (made, pdfErr) = await WriteReport(Path.Combine(tmpDir, $"{started:yyyy-MM-dd_HH-mm} {SafeName(t.Spec.Name)}" + (fmt == "Pdf" ? ".pdf" : ".html")), fmt, info, recs);
+                        if (pdfErr != null) { Log(">>> E-Mail: " + pdfErr); note ??= "Der PDF-Bericht konnte nicht erstellt werden – angehängt ist der Bericht als HTML."; }
+                        file = made;
+                    }
+                    if (file == null || attach.Contains(file, StringComparer.OrdinalIgnoreCase)) continue;
+                    if (!SameKind(file, fmt) && attach.Any(f => SameKind(f, "Html"))) continue;     // PDF misslungen, HTML hängt schon an
+                    long len = new FileInfo(file).Length;
+                    if (total + len > limit) { tooBig = true; continue; }
+                    attach.Add(file); total += len;
                 }
+                catch (Exception ex) { note = "Der Bericht konnte nicht angehängt werden: " + ex.Message; Diag.Ignored(ex, "Bericht für die E-Mail"); }
             }
-            catch (Exception ex) { note = "Der Bericht konnte nicht angehängt werden: " + ex.Message; Diag.Ignored(ex, "Bericht für die E-Mail"); }
+            if (tooBig) note = attach.Count > 0
+                ? "Nicht alle Berichte passen in den Anhang – alle Berichte stehen im Verlauf der Aufgabe."
+                : "Der Bericht ist zu groß für den Anhang – er steht im Verlauf der Aufgabe.";
+            SetStatus("Bericht wird per E-Mail gesendet …");
 
             string level = recs.Count > 0 ? ReportBuilder.Overall(recs) : res.Worst >= 8 ? "error" : "ok";
             if (res.Worst >= 8) level = "error";
@@ -712,8 +768,8 @@ namespace RobocopyUI
                     try { using (var m = Mailer.Build(ms, to, subject, body, attach, html)) return Mailer.Send(ms, pass, m); }
                     catch (Exception ex) { return ex.Message; }
                 });
-            if (tmp != null) try { Directory.Delete(Path.GetDirectoryName(tmp), true); } catch (Exception dx) { Diag.Ignored(dx); }
-            if (err == null) Log($">>> E-Mail an {string.Join(", ", to)} gesendet" + (attach.Count > 0 ? " (mit Bericht)." : "."));
+            if (tmpDir != null) try { Directory.Delete(tmpDir, true); } catch (Exception dx) { Diag.Ignored(dx); }
+            if (err == null) Log($">>> E-Mail an {string.Join(", ", to)} gesendet" + (attach.Count > 0 ? (attach.Count > 1 ? " (mit Berichten als HTML und PDF)." : IsPdf(attach[0]) ? " (mit PDF-Bericht)." : " (mit Bericht).") : "."));
             else
             {
                 Log(">>> E-Mail konnte nicht gesendet werden: " + err);
@@ -736,8 +792,11 @@ namespace RobocopyUI
                         try { f.Delete(); n++; } catch (Exception dx) { Diag.Ignored(dx); }
                 foreach (var r in TaskHistory.Load(TaskOptions.HistoryFor(TaskProfileDir, t.Spec.Name)).Runs.Where(r => r.StartTime < limit))
                 {
-                    if (!TaskHistory.IsOutputFile(r.Report) || !File.Exists(r.Report)) continue;       // nur Berichte löschen, nichts anderes aus dem Verlauf
-                    try { File.Delete(r.Report); n++; } catch (Exception dx) { Diag.Ignored(dx); }
+                    foreach (var f in new[] { r.Report, r.Report2 })
+                    {
+                        if (!TaskHistory.IsOutputFile(f) || !File.Exists(f)) continue;       // nur Berichte löschen, nichts anderes aus dem Verlauf
+                        try { File.Delete(f); n++; } catch (Exception dx) { Diag.Ignored(dx); }
+                    }
                 }
             }
             catch (Exception dx) { Diag.Ignored(dx); }

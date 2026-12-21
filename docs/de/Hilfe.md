@@ -381,6 +381,7 @@ Die weiteren Reiter sind freiwillig:
 - **Ausführung** – z. B. auch laufen, wenn niemand angemeldet ist, oder mit höchsten Rechten. Eine Aufgabe mit höchsten Rechten ist versiegelt: Wird ihr Profil später verändert, startet sie nicht mehr, bis Sie die Aufgabe unter **Geplante Aufgaben › Bearbeiten** neu speichern. Das schützt davor, dass ein fremdes Programm die Aufgabe heimlich umlenkt.
 - **Vor und nach dem Lauf** – eigene Befehle, danach herunterfahren.
 - **Meldungen** – Benachrichtigung, wenn etwas schiefging, Eintrag ins Ereignisprotokoll und **Bericht per E-Mail** (siehe unten).
+- **Bericht** – nach jedem Lauf einen Sicherungsnachweis als **HTML**, **PDF** oder **beides** speichern, auf Wunsch in einem eigenen Ordner (leer = Berichtordner des Profils). Die Berichte stehen im **Verlauf** der Aufgabe und werden mit **Aufräumen** gelöscht. PDF braucht Microsoft Edge oder Google Chrome; fehlt beides, wird HTML gespeichert.
 
 **Ausführen › Geplante Aufgaben** (Strg+G) zeigt alle Aufgaben mit dem nächsten Lauf und dem letzten Ergebnis:
 
@@ -398,9 +399,9 @@ Hier können Sie Aufgaben bearbeiten, sofort starten, pausieren, duplizieren und
    - **SMTP-Server** für alle anderen Anbieter: SMTP-Server, Port 587, Benutzer, Kennwort und Absender eintragen. Das Kennwort verwahrt die Windows-Anmeldeinformationsverwaltung. Port 465 wird nicht unterstützt.
 
    Danach eine **Testmail** senden. Sie sieht aus wie die späteren Berichte: farbiger Kopf mit dem Ergebnis, darunter die Angaben als Übersicht.
-2. In der Aufgabe unter **Meldungen › E-Mail** wählen Sie **Bei Fehler** oder **Immer** und tragen die **Empfänger** ein (mehrere mit `;` getrennt).
+2. In der Aufgabe unter **Meldungen › E-Mail** wählen Sie **Bei Fehler** oder **Immer**, beim **Anhang** **HTML**, **PDF** oder **HTML + PDF**, und tragen die **Empfänger** ein (mehrere mit `;` getrennt).
 
-Die E-Mail nennt im Betreff Aufgabe, Ergebnis und Rechner, im Text je Auftrag Quelle, Ziel, kopierte Dateien, Fehler und Prüfung. Der Bericht hängt als HTML-Datei an – oder als PDF, wenn das Profil einen PDF-Bericht speichert. Ging das Senden schief, steht der Grund im Protokoll der Aufgabe und im Diagnoseprotokoll.
+Die E-Mail nennt im Betreff Aufgabe, Ergebnis und Rechner, im Text je Auftrag Quelle, Ziel, kopierte Dateien, Fehler und Prüfung. Der Bericht hängt im gewählten Format an. Wurde er schon gespeichert (Reiter **Bericht** oder Profil), wird genau diese Datei angehängt. Ging das Senden schief, steht der Grund im Protokoll der Aufgabe und im Diagnoseprotokoll.
 
 > [!NOTE]
 > Läuft die Aufgabe unter einem anderen Windows-Konto als dem, unter dem Sie den E-Mail-Versand eingerichtet haben, melden Sie sich unter diesem Konto noch einmal an (bzw. legen dort das Kennwort ab). Bei Microsoft 365 muss ein Administrator die App eventuell einmal für das Unternehmen freigeben. Wer eine eigene App-Registrierung verwenden möchte, findet die Anleitung in [EMAIL-OAUTH.md](https://github.com/HighlightPC/copy-sync/blob/main/docs/EMAIL-OAUTH.md).
