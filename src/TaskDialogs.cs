@@ -18,6 +18,8 @@ namespace RobocopyUI
         public TaskOptions Options { get; private set; }
         /// <summary>Kennwort für „auch ohne Anmeldung“ – wird nur an die Aufgabenplanung übergeben, nie gespeichert.</summary>
         public string Password { get; private set; }
+        /// <summary>Quelle, Ziel oder Modus wurden im Dialog geändert – dann steht hier das geänderte Profil (sonst null).</summary>
+        public Settings ChangedJob { get; private set; }
 
         private static readonly (string Key, string Text)[] Kinds =
         {
@@ -29,6 +31,7 @@ namespace RobocopyUI
         private static readonly string[] NotifyKeys = { "Off", "Error", "Always" };
         private static readonly string[] ReportKeys = { "", "Html", "Pdf", "Both" };
         private static readonly string[] AttachKeys = { "Html", "Pdf", "Both" };
+        private static readonly string[] ModeKeys = { "Copy", "Move", "Mirror", "TwoWay" };
 
         private sealed class Page : Panel
         {
@@ -57,6 +60,10 @@ namespace RobocopyUI
         private int LabelW => Px(112);
         private int PageW => W - 2 * Pad;
 
+        // Auftrag (nur bei Aufgaben mit einem Profil)
+        private readonly Settings job;
+        private TextBox tbSrc, tbDst;
+        private Segmented segMode;
         // Zeitplan
         private TextBox tbName, tbDate, tbEvery, tbMonthDays, tbTimes, tbDelay, tbRepeat, tbRepeatFor, tbFrom, tbUntil;
         private HpcCombo cbKind, cbWeek, cbRepeatUnit;
@@ -85,7 +92,8 @@ namespace RobocopyUI
         private TextBox tbReportDir;
         private ToggleSwitch tStay, tEvent, tWarn;
 
-        public TaskEditDialog(string what, TaskOptions options, IList<string> hints, bool isNew, string user, bool isAdmin, DateTime? at = null)
+        public TaskEditDialog(string what, TaskOptions options, IList<string> hints, bool isNew, string user, bool isAdmin,
+                              Settings job = null, DateTime? at = null)
             : base(isNew ? "Aufgabe planen" : "Aufgabe bearbeiten",
                    "Die Windows-Aufgabenplanung startet HPC Copy&Sync zur gewählten Zeit. Der Auftrag läuft ohne Rückfragen, danach schließt sich " +
                    "das Programm. Protokoll und Verlauf jedes Laufs stehen unter Ausführen › Geplante Aufgaben.", 760)
@@ -94,10 +102,25 @@ namespace RobocopyUI
             this.user = user; this.isAdmin = isAdmin; now = at ?? DateTime.Now;
             var spec = opts.Spec;
 
-            RowLabel("Auftrag", Y, Px(22));
-            var wl = AddText(what, Theme.Heading, Theme.SemiBold(9.5f), FieldX);
-            wl.Top += Px(2);
-            Y += Px(6);
+            this.job = job;
+            if (job != null)
+            {
+                // Ein Profil: Quelle, Ziel und Modus lassen sich hier direkt ändern
+                tbSrc = PathRow("Quelle", job.Source, "Quellordner auswählen");
+                tbDst = PathRow("Ziel", job.Destination, "Zielordner auswählen (z. B. auf dem Netzlaufwerk)");
+                RowLabel("Modus", Y, Px(38));
+                segMode = new Segmented(9.25f, "Kopieren", "Verschieben", "Synchronisieren", "Abgleichen") { Location = new Point(FieldX, Y + Px(1)) };
+                segMode.Selected = Math.Max(0, Array.IndexOf(ModeKeys, job.Mode));
+                Controls.Add(segMode);
+                Y = segMode.Bottom + Px(12);
+            }
+            else
+            {
+                RowLabel("Auftrag", Y, Px(22));
+                var wl = AddText(what, Theme.Heading, Theme.SemiBold(9.5f), FieldX);
+                wl.Top += Px(2);
+                Y += Px(6);
+            }
 
             RowLabel("Name", Y, Px(34));
             tbName = new TextBox { Text = spec.Name };
@@ -137,11 +160,34 @@ namespace RobocopyUI
             Finish();
             SyncSchedule();
             Shown += (o, e) => { if (isNew) { tbName.Focus(); tbName.SelectAll(); } };
+            if (!isNew) ActiveControl = tbName;
         }
 
         // -----------------------------------------------------------------
         //  Bausteine
         // -----------------------------------------------------------------
+        private TextBox PathRow(string label, string path, string pickTitle)
+        {
+            RowLabel(label, Y, Px(34));
+            var tb = new TextBox { Text = path ?? "" };
+            var b = new FlatButton("Durchsuchen …", ButtonKind.Secondary, 120, 34);
+            var fb = new FieldBox(tb) { Anchor = AnchorStyles.Top | AnchorStyles.Left };
+            Controls.Add(fb); Controls.Add(b);
+            // Die Schaltfläche richtet ihre Breite nach dem Text – rechtsbündig mit dem Namensfeld, das Feld füllt den Rest
+            int Y0 = Y;
+            void Place() { b.Location = new Point(W - Pad - b.Width, Y0); fb.SetBounds(FieldX, Y0, b.Left - Px(8) - FieldX, Px(34)); }
+            b.SizeChanged += (s, e) => Place();
+            Place();
+            b.Click += (s, e) =>
+            {
+                string cur = tb.Text.Trim();
+                string p = FolderPicker.Pick(this, pickTitle, cur.Length > 0 && Directory.Exists(cur) ? cur : "");
+                if (!string.IsNullOrEmpty(p)) tb.Text = p;
+            };
+            Y = Y0 + Px(34) + Px(8);
+            return tb;
+        }
+
         private static Label T(string text, Color? color = null) => new Label
         {
             Text = text, AutoSize = true, UseMnemonic = false, ForeColor = color ?? Theme.Text, BackColor = Theme.Card,
@@ -527,6 +573,43 @@ namespace RobocopyUI
             focus?.Focus();
         }
 
+        /// <summary>Quelle, Ziel und Modus übernehmen. false = abgebrochen (Eingabe fehlt oder Rückfrage verneint).</summary>
+        private bool AcceptJob()
+        {
+            ChangedJob = null;
+            if (job == null) return true;
+            string src = tbSrc.Text.Trim().Trim('"'), dst = tbDst.Text.Trim().Trim('"');
+            string mode = ModeKeys[Math.Max(0, segMode.Selected)];
+            if (src.Length == 0) { Warn("Bitte einen Quellordner angeben."); tbSrc.Focus(); return false; }
+            if (dst.Length == 0) { Warn("Bitte einen Zielordner angeben."); tbDst.Focus(); return false; }
+            if (string.Equals(Robo.NormalizePath(src), Robo.NormalizePath(dst), StringComparison.OrdinalIgnoreCase))
+            { Warn("Quelle und Ziel sind derselbe Ordner."); tbDst.Focus(); return false; }
+            bool srcChanged = !string.Equals(src, job.Source ?? "", StringComparison.OrdinalIgnoreCase);
+            bool dstChanged = !string.Equals(dst, job.Destination ?? "", StringComparison.OrdinalIgnoreCase);
+            bool modeChanged = mode != job.Mode;
+            if (!srcChanged && !dstChanged && !modeChanged) return true;
+
+            // Was sich durch die Änderung verschärft, einmal nachfragen – die Aufgabe läuft später ohne Rückfrage
+            var notes = new List<string>();
+            foreach (var (p, changed) in new[] { (src, srcChanged), (dst, dstChanged) })
+            {
+                string n = Robo.NormalizePath(p);
+                if (changed && SchTasks.IsMappedNetworkDrive(n))
+                    notes.Add($"{n.Substring(0, 2)} ist ein verbundenes Netzlaufwerk. In geplanten Aufgaben ist es oft nicht verbunden – besser den UNC-Pfad verwenden (\\\\Server\\Freigabe\\Ordner).");
+            }
+            if (modeChanged && mode == "Mirror") notes.Add("Synchronisieren löscht im Ziel, was in der Quelle fehlt.");
+            if (modeChanged && mode == "Move") notes.Add("Verschieben löscht die Dateien in der Quelle.");
+            if (modeChanged && mode == "TwoWay") notes.Add("Abgleichen ändert beide Ordner – die neuere Datei gewinnt.");
+            if (notes.Count > 0 &&
+                HpcDialog.Show(this, "Auftrag geändert", string.Join("\n\n", notes) + "\n\nDie Aufgabe läuft ohne Rückfrage. Trotzdem speichern?",
+                               MessageBoxIcon.Warning, MessageBoxButtons.YesNo, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return false;
+
+            var changedJob = job.Clone();
+            changedJob.Source = src; changedJob.Destination = dst; changedJob.Mode = mode;
+            ChangedJob = changedJob;
+            return true;
+        }
+
         private void Accept()
         {
             var s = opts.Spec;
@@ -584,6 +667,7 @@ namespace RobocopyUI
             }
             if (s.WithoutLogon && opts.AfterAction == "Lock") { Fail(3, "„Computer sperren“ geht nur, wenn die Aufgabe in der eigenen Anmeldung läuft."); return; }
 
+            if (!AcceptJob()) return;
             Options = opts;
             Password = s.WithoutLogon ? tbPass.Text : null;
             DialogResult = DialogResult.OK;

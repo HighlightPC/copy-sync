@@ -153,10 +153,16 @@ namespace RobocopyUI
             var (what, hints) = DescribeTask(opts, current);
             string user = CurrentUser();
             string password;
-            using (var dlg = new TaskEditDialog(what, opts, hints, isNew, user, Robo.IsAdmin()))
+            // Ein einzelnes Profil: Quelle, Ziel und Modus lassen sich im Dialog ändern (Warteschlangen nicht)
+            Settings job = current;
+            if (job == null && opts.Profiles != null && opts.Profiles.Count == 1) job = LoadJob(opts.Profiles[0]).Settings;
+            bool jobChanged = false;
+            using (var dlg = new TaskEditDialog(what, opts, hints, isNew, user, Robo.IsAdmin(), job))
             {
                 if (dlg.ShowDialog(this) != DialogResult.OK) return null;
                 opts = dlg.Options; password = dlg.Password;
+                // Geändert: als eigenes Profil der Aufgabe speichern – ein Profil an anderer Stelle bleibt unverändert
+                if (dlg.ChangedJob != null) { current = dlg.ChangedJob; jobChanged = true; }
             }
             var spec = opts.Spec;
             bool renamed = oldName != null && !string.Equals(oldName, spec.Name, StringComparison.OrdinalIgnoreCase);
@@ -169,6 +175,7 @@ namespace RobocopyUI
             // Profile der Aufgabe
             var files = new List<string>();
             var copied = new List<(string from, string to)>();
+            string oldOwn = oldName != null ? Path.Combine(TaskProfileDir, SafeFileName(oldName) + ".json") : null;
             try
             {
                 Directory.CreateDirectory(TaskProfileDir);
@@ -234,6 +241,10 @@ namespace RobocopyUI
                 try { SchTasks.Delete(SchTasks.Folder + oldName); } catch (Exception dx) { Diag.Ignored(dx); }
                 try { File.Delete(TaskOptions.FileFor(TaskProfileDir, oldName)); } catch (Exception dx) { Diag.Ignored(dx); }
                 foreach (var (from, _) in copied) try { File.Delete(from); } catch (Exception dx) { Diag.Ignored(dx); }
+                // Auftrag im Dialog geändert: das neue Profil liegt unter dem neuen Namen, das alte eigene Profil wird nicht mehr gebraucht
+                if (jobChanged && oldOwn != null && File.Exists(oldOwn) &&
+                    !string.Equals(Path.GetFullPath(oldOwn), Path.GetFullPath(Path.Combine(TaskProfileDir, SafeFileName(spec.Name) + ".json")), StringComparison.OrdinalIgnoreCase))
+                    try { File.Delete(oldOwn); } catch (Exception dx) { Diag.Ignored(dx); }
                 try
                 {
                     string h1 = TaskOptions.HistoryFor(TaskProfileDir, oldName), h2 = TaskOptions.HistoryFor(TaskProfileDir, spec.Name);
@@ -245,6 +256,7 @@ namespace RobocopyUI
 
             Log();
             Log($">>> Aufgabe {(isNew ? "geplant" : "gespeichert")}: „{spec.Name}“ – {spec.DescribeLocal()}");
+            if (jobChanged) Log($"    Auftrag: {Robo.NormalizePath(current.Source)}  →  {Robo.NormalizePath(current.Destination)}  ·  {ModeName(current.Mode)}");
             Log($"    {Robo.Quote(exe)} {args}");
             var next = spec.NextRuns(DateTime.Now, 1);
             if (next.Count > 0) Log("    Nächster Lauf: " + next[0].ToString("dddd, dd.MM.yyyy HH:mm", L.Culture));

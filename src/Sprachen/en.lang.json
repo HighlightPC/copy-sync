@@ -1745,6 +1745,11 @@
   "Bericht für die E-Mail wird vorbereitet …": "Preparing report for the e-mail …",
   "PDF-Bericht für die E-Mail wird erstellt …": "Creating PDF report for the e-mail …",
   "Der PDF-Bericht konnte nicht erstellt werden – angehängt ist der Bericht als HTML.": "The PDF report could not be created – the report is attached as HTML.",
-  "Nicht alle Berichte passen in den Anhang – alle Berichte stehen im Verlauf der Aufgabe.": "Not all reports fit into the attachment – all reports are listed in the task history."
+  "Nicht alle Berichte passen in den Anhang – alle Berichte stehen im Verlauf der Aufgabe.": "Not all reports fit into the attachment – all reports are listed in the task history.",
+  "Quelle und Ziel sind derselbe Ordner.": "Source and destination are the same folder.",
+  "Auftrag geändert": "Job changed",
+  "Synchronisieren löscht im Ziel, was in der Quelle fehlt.": "Synchronize deletes in the destination what is missing in the source.",
+  "Verschieben löscht die Dateien in der Quelle.": "Move deletes the files in the source.",
+  "Abgleichen ändert beide Ordner – die neuere Datei gewinnt.": "Two-way sync changes both folders – the newer file wins."
  }
 }

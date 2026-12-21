@@ -375,6 +375,8 @@ Soll die Sicherung von selbst laufen, z. B. jeden Abend um 22 Uhr? Dann planen S
 3. Tragen Sie die **Uhrzeit** ein.
 4. Klicken Sie auf **Aufgabe anlegen**.
 
+Beim Bearbeiten einer Aufgabe mit einem Profil lassen sich oben auch **Quelle**, **Ziel** und **Modus** ändern. Die Aufgabe speichert den geänderten Auftrag als ihr eigenes Profil; ein Profil an anderer Stelle bleibt unverändert. Wird dabei auf Verschieben, Synchronisieren oder Abgleichen umgestellt oder ein verbundenes Netzlaufwerk eingetragen, fragt Copy&Sync einmal nach.
+
 Die weiteren Reiter sind freiwillig:
 
 - **Bedingungen** – z. B. verpasste Läufe nachholen, nicht im Akkubetrieb, auf das Netzlaufwerk warten.

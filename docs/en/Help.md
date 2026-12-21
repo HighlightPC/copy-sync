@@ -375,6 +375,8 @@ Should the backup run by itself, e.g. every evening at 22:00? Then schedule a ta
 3. Enter the **time**.
 4. Click **Create task**.
 
+When you edit a task with one profile, **source**, **destination** and **mode** can be changed at the top as well. The task saves the changed job as its own profile; a profile stored elsewhere stays unchanged. Switching to Move, Synchronize or Two-way sync, or entering a mapped network drive, asks once for confirmation.
+
 The other tabs are optional:
 
 - **Conditions** – e.g. catch up on missed runs, not on battery, wait for the network drive.
