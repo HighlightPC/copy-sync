@@ -572,7 +572,7 @@ Ohne `/start` wird das Profil nur geladen.
 
 Die Zahlen von robocopy selbst erklärt **Hilfe › Robocopy-Exitcodes**.
 
-**Setup ohne Fenster:** `HPC-CopySync-Setup-2.2.0.exe /still` installiert für alle Benutzer. Die Lizenzbestimmungen gelten dabei als angenommen. Weitere Angaben: `/ich` (nur für mich), `/ordner:"…"`, `/desktop-`, `/kontext-`.
+**Setup ohne Fenster:** `HPC-CopySync-Setup-2.3.0.exe /still` installiert für alle Benutzer. Die Lizenzbestimmungen gelten dabei als angenommen. Weitere Angaben: `/ich` (nur für mich), `/ordner:"…"`, `/desktop-`, `/kontext-`.
 
 <a id="portabel"></a>
 ## Portable Version

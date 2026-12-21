@@ -3,7 +3,7 @@
 All notable changes to HPC Copy&Sync. The newest version comes first.
 The German release notes with all details ship with every release (`Neu-in-x.y.z.txt`).
 
-## Unreleased
+## 2.3.0
 
 ### Added
 - **Reports for scheduled tasks:** new tab "Report" in the task dialog saves a backup record as HTML, PDF or both after each run, optionally in a folder of its own. The reports appear in the task history and are removed by "Clean up".

@@ -1,0 +1,24 @@
+HPC Copy&Sync 2.3.0
+===================
+
+Bericht bei geplanten Aufgaben
+- Neuer Reiter „Bericht“ im Dialog „Aufgabe planen/bearbeiten“: nach jedem Lauf einen
+  Sicherungsnachweis als HTML, PDF oder HTML + PDF speichern.
+- Der Ordner ist wählbar; leer = Berichtordner des Profils (sonst Dokumente ›
+  HPC CopySync Berichte). Netzwerkordner als UNC-Pfad angeben.
+- Die Berichte stehen im Verlauf der Aufgabe („Bericht öffnen“) und werden mit
+  „Aufräumen“ gelöscht. Speichert das Profil schon einen Bericht im selben Format,
+  entsteht keiner doppelt. PDF braucht Microsoft Edge oder Google Chrome.
+
+E-Mail-Bericht mit PDF
+- Unter Meldungen › E-Mail lässt sich der Anhang wählen: HTML, PDF oder HTML + PDF.
+- Ein schon gespeicherter Bericht wird angehängt, sonst wird er für die E-Mail erstellt.
+  Passt nicht alles in den Anhang, sagt die E-Mail das.
+
+Auftrag einer Aufgabe bearbeiten
+- Bei Aufgaben mit einem Profil lassen sich Quelle, Ziel und Modus jetzt direkt im
+  Dialog „Aufgabe bearbeiten“ ändern (mit „Durchsuchen …“).
+- Der geänderte Auftrag wird als eigenes Profil der Aufgabe gespeichert; ein Profil an
+  anderer Stelle bleibt unverändert.
+- Beim Wechsel auf Verschieben, Synchronisieren oder Abgleichen und bei einem verbundenen
+  Netzlaufwerk fragt das Programm einmal nach.
