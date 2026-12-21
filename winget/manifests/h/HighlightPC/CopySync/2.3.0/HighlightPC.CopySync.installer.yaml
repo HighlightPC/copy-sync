@@ -1,5 +1,5 @@
 # Created with tools/winget_manifest.py
-# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
 
 PackageIdentifier: HighlightPC.CopySync
 PackageVersion: 2.3.0
@@ -42,4 +42,4 @@ Installers:
         DisplayVersion: 2.3.0
         ProductCode: HPCCopySync
 ManifestType: installer
-ManifestVersion: 1.10.0
+ManifestVersion: 1.28.0

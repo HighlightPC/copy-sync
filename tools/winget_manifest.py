@@ -11,7 +11,7 @@ import hashlib, os, re, sys, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ID = "HighlightPC.CopySync"
-SCHEMA = "1.10.0"
+SCHEMA = "1.28.0"
 REPO = "https://github.com/HighlightPC/copy-sync"
 
 
@@ -103,6 +103,7 @@ PackageVersion: {ver}
 Publisher: Highlight PC
 PublisherUrl: https://www.highlight-pc.de/
 PublisherSupportUrl: {REPO}/issues
+PrivacyUrl: {REPO}/blob/main/docs/PRIVACY.md
 Author: Highlight PC
 PackageName: HPC Copy&Sync
 PackageUrl: https://www.highlight-pc.de/copy-sync/
