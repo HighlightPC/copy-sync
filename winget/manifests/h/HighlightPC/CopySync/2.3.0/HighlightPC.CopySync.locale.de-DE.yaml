@@ -1,5 +1,5 @@
 # Created with tools/winget_manifest.py
-# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
 
 PackageIdentifier: HighlightPC.CopySync
 PackageVersion: 2.3.0
@@ -7,6 +7,7 @@ PackageLocale: de-DE
 Publisher: Highlight PC
 PublisherUrl: https://www.highlight-pc.de/
 PublisherSupportUrl: https://github.com/HighlightPC/copy-sync/issues
+PrivacyUrl: https://github.com/HighlightPC/copy-sync/blob/main/docs/PRIVACY.md
 Author: Highlight PC
 PackageName: HPC Copy&Sync
 PackageUrl: https://www.highlight-pc.de/copy-sync/
@@ -34,4 +35,4 @@ Tags:
   - synchronisieren
   - timestamps
 ManifestType: defaultLocale
-ManifestVersion: 1.10.0
+ManifestVersion: 1.28.0
