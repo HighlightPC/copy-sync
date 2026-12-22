@@ -11,7 +11,7 @@ This policy applies to the Windows program HPC Copy&Sync. Publisher: Highlight P
 | Data | Purpose | Location |
 | --- | --- | --- |
 | Settings, profiles, scheduled tasks, history | run your copy jobs | `%APPDATA%\HPC CopySync`; portable version: folder `Daten` next to the program |
-| Logs and reports: job, user name, computer name, paths, file names, errors, verification results | show and prove what was copied | logs in the settings folder; reports in `Documents\HPC CopySync Berichte` or a folder you choose |
+| Logs and reports: job, user name, computer name, paths, file names, errors, verification results | show and prove what was copied | logs in the settings folder; reports in `Documents\HPC CopySync Berichte` or a folder you choose; if you turn it on for a task, its result also goes to the Windows event log |
 | Passwords for network drives and outgoing mail | sign in for you | Windows Credential Manager, for your Windows account on this computer |
 | Sign-in for Microsoft 365 or Gmail (token and account name) | send e-mail reports | settings folder, encrypted by Windows (DPAPI) for your Windows account |
 
@@ -57,7 +57,7 @@ Diese Erklärung gilt für das Windows-Programm HPC Copy&Sync. Herausgeber: High
 | Daten | Zweck | Speicherort |
 | --- | --- | --- |
 | Einstellungen, Profile, geplante Aufgaben, Verlauf | Ihre Kopieraufträge ausführen | `%APPDATA%\HPC CopySync`; portable Version: Ordner `Daten` neben dem Programm |
-| Protokolle und Berichte: Auftrag, Benutzername, Computername, Pfade, Dateinamen, Fehler, Prüfergebnisse | zeigen und nachweisen, was kopiert wurde | Protokolle im Einstellungsordner; Berichte unter `Dokumente\HPC CopySync Berichte` oder in einem Ordner Ihrer Wahl |
+| Protokolle und Berichte: Auftrag, Benutzername, Computername, Pfade, Dateinamen, Fehler, Prüfergebnisse | zeigen und nachweisen, was kopiert wurde | Protokolle im Einstellungsordner; Berichte unter `Dokumente\HPC CopySync Berichte` oder in einem Ordner Ihrer Wahl; wenn Sie es bei einer Aufgabe einschalten, steht deren Ergebnis auch im Windows-Ereignisprotokoll |
 | Kennwörter für Netzlaufwerke und den Postausgang | Anmeldung für Sie | Windows-Anmeldeinformationsverwaltung, für Ihr Windows-Konto auf diesem Computer |
 | Anmeldung bei Microsoft 365 oder Gmail (Token und Kontoname) | E-Mail-Berichte senden | Einstellungsordner, von Windows (DPAPI) für Ihr Windows-Konto verschlüsselt |
 
